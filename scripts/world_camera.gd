@@ -238,8 +238,9 @@ func _set_camera_transform() -> void:
 	camera.look_at(target_position, Vector3.UP)
 
 func _on_viewport_size_changed() -> void:
-	var old_size := desired_ortho_size
+	var old_zoom_ratio := desired_ortho_size / maxf(max_ortho_size, 0.001)
 	_recalculate_zoom_limits()
-	desired_ortho_size = clampf(old_size, min_ortho_size, max_ortho_size)
+	desired_ortho_size = clampf(max_ortho_size * old_zoom_ratio, min_ortho_size, max_ortho_size)
+	zoom_anchor_active = false
 	_clamp_targets()
 	_set_camera_transform()
