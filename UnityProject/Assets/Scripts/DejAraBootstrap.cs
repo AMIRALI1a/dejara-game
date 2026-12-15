@@ -535,7 +535,7 @@ namespace DejAra
             if(pinchDistance>1f&&distance>1f)
             {
                 Vector3? before=ScreenGround(midpoint);
-                orthoSize=Mathf.Clamp(orthoSize*pinchDistance/distance,minZoom*.88f,maxZoom*1.05f);
+                orthoSize=Mathf.Clamp(orthoSize*pinchDistance/distance,minOrtho*.88f,maxOrtho*1.05f);
                 cam.orthographicSize=orthoSize;
                 Vector3? after=ScreenGround(midpoint);
                 if(before.HasValue&&after.HasValue)
