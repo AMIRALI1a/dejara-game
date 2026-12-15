@@ -1,20 +1,18 @@
 # DejAra | دژآرا
 
-اولین پیش‌نمونه قابل‌اجرای دژآرا با **Godot 4.x**.
+Godot 4 prototype — isometric village foundation.
 
-## وضعیت فعلی
-- زمین آزمایشی ۲۴×۲۴ با خانه‌های شطرنجی
-- نمای سه‌بعدی مورب از بالا
-- دوربین قابل حرکت و بزرگ‌نمایی
-- ارگ مرکزی ساده و هندسه‌های موقت ساخته‌شده با کد
-- رندر سازگار با GL Compatibility برای شروع روی موبایل
+## Current prototype
+- 24×24 buildable checker grid.
+- Fixed diagonal/isometric camera with eased movement and zoom.
+- Camera locks to the center at maximum zoom-out.
+- Camera pan is bounded to the surrounding landscape.
+- Procedural low-poly citadel, trees, pond, rocks and perimeter.
+- GL Compatibility renderer for broad mobile compatibility.
 
-## اجرا
-پروژه را در Godot 4 باز کنید و صحنه اصلی را اجرا کنید. فایل پروژه: project.godot
+## Controls
+- Touch: one finger to pan while zoomed in; two fingers to zoom.
+- Desktop: left mouse drag to pan while zoomed in; mouse wheel to zoom.
 
-## کنترل‌ها
-- موبایل: کشیدن یک انگشت برای حرکت دوربین؛ نزدیک/دور کردن دو انگشت برای زوم
-- رایانه: نگه‌داشتن کلیک چپ و کشیدن برای حرکت؛ چرخ ماوس برای زوم
-
-## نکته
-این نسخه فقط پایه فنی زمین و دوربین است؛ هنوز سیستم ساخت‌وساز، منابع، ذخیره‌سازی، نبرد یا رابط کاربری نهایی پیاده‌سازی نشده است. مدل ارگ و زمین فعلاً هندسه آزمایشی‌اند.
+## Important
+This is a procedural greybox/art-direction prototype, not final production art. No external Clash of Clans assets are used. The next development phase should add placement validation, building footprints, selection, resources, saving and battle systems after the visual/camera foundation is tested on the target phone.
