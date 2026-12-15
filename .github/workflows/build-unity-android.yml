@@ -1,0 +1,35 @@
+name: Build DejAra Unity Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: \${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: \${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: \${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: UnityProject
+          targetPlatform: Android
+          unityVersion: 2022.3.62f1
+          buildMethod: DejAraBuild.BuildAndroid
+          buildsPath: BuildOutput
+          customParameters: -quit
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DejAra-Unity-Android-APK
+          path: UnityProject/Build/DejAra-Android.apk
