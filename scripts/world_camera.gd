@@ -196,8 +196,8 @@ func _clamp_targets() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var aspect := maxf(viewport_size.x / maxf(viewport_size.y, 1.0), 0.25)
 	var elevation := deg_to_rad(elevation_degrees)
-	var half_width := current_ortho_size * aspect * 0.5
-	var half_height_ground := current_ortho_size / (2.0 * maxf(sin(elevation), 0.1))
+	var half_width := desired_ortho_size * aspect * 0.5
+	var half_height_ground := desired_ortho_size / (2.0 * maxf(sin(elevation), 0.1))
 	var diagonal_component := 0.70710678
 	var half_extent_x := half_width * diagonal_component + half_height_ground * diagonal_component
 	var half_extent_z := half_extent_x
