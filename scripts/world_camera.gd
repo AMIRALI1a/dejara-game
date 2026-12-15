@@ -7,6 +7,8 @@ extends Node3D
 # - zoomed all the way out: the whole field + border fits the screen height,
 #   with scenery visible left and right
 # - panning stops a little beyond the border, so the empty void is never shown
+# - if a finger lands on a building, the game (claim_handler) takes that finger
+#   to move the building, and the camera ignores it
 
 @export var board_size: int = 44
 @export var border_cells: float = 3.0
@@ -20,6 +22,11 @@ const OVERSHOOT_IN := 0.88
 const OVERSHOOT_OUT := 1.05
 const FRICTION := 5.5
 const MAX_FLICK_SPEED := 140.0
+
+# The game sets this. It must offer: building_press(pos) -> bool,
+# building_drag(pos), building_release(pos).
+var claim_handler: Object = null
+var claimed_index: int = -1
 
 var camera: Camera3D
 var ground_plane := Plane(Vector3.UP, 0.0)
@@ -58,6 +65,17 @@ func _ready() -> void:
 	_apply_camera()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 
+# Public: the ground point (Vector3) under a screen position, or null.
+func screen_to_ground(screen_point: Vector2) -> Variant:
+	return _screen_to_ground(screen_point)
+
+# Public: the view ray under a screen position (used to pick tall buildings).
+func ray_origin(screen_point: Vector2) -> Vector3:
+	return camera.project_ray_origin(screen_point)
+
+func ray_direction(screen_point: Vector2) -> Vector3:
+	return camera.project_ray_normal(screen_point)
+
 func _process(delta: float) -> void:
 	var pinching: bool = touch_points.size() >= 2
 	if not pinching:
@@ -90,6 +108,14 @@ func _input(event: InputEvent) -> void:
 
 func _on_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
+		if claimed_index >= 0:
+			return
+		if touch_points.is_empty() and claim_handler != null:
+			var claimed: bool = claim_handler.call("building_press", event.position)
+			if claimed:
+				claimed_index = event.index
+				inertia_velocity = Vector3.ZERO
+				return
 		touch_points[event.index] = event.position
 		inertia_velocity = Vector3.ZERO
 		if touch_points.size() == 2:
@@ -99,6 +125,11 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 			pinch_distance = a.distance_to(b)
 			pinch_midpoint = (a + b) * 0.5
 	else:
+		if event.index == claimed_index:
+			claimed_index = -1
+			if claim_handler != null:
+				claim_handler.call("building_release", event.position)
+			return
 		touch_points.erase(event.index)
 		if touch_points.size() < 2:
 			pinch_distance = 0.0
@@ -110,6 +141,10 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 				inertia_velocity = Vector3.ZERO
 
 func _on_drag(event: InputEventScreenDrag) -> void:
+	if claimed_index >= 0:
+		if event.index == claimed_index and claim_handler != null:
+			claim_handler.call("building_drag", event.position)
+		return
 	touch_points[event.index] = event.position
 	if touch_points.size() >= 2:
 		_update_pinch()
