@@ -53,6 +53,8 @@ namespace DejAra
 
         private static readonly Dictionary<uint, Material> SharedMaterials = new Dictionary<uint, Material>();
         private int citadelLevel = 1;
+        private int buildingSerial = 0;
+        private int movingFingerId = -1;
 
         private static readonly (string type, Vector2Int cell)[] StartingVillage =
         {
@@ -350,7 +352,7 @@ namespace DejAra
         {
             if(!CanPlace(type,origin)) return false;
             Vector2Int size=Footprints[type];
-            string id=type+"_"+(buildings.Count+1).ToString("000");
+            string id=type+"_"+(++buildingSerial).ToString("000");
             var root=CreateBuildingVisual(type);
             root.name=id;root.transform.SetParent(worldRoot,false);
             root.transform.position=new Vector3(origin.x+size.x*.5f,.1f,origin.y+size.y*.5f);
@@ -574,8 +576,9 @@ namespace DejAra
                 p.y=Screen.height-p.y;
                 if(t.phase==TouchPhase.Began)
                 {
+                    if(moving!=null) continue;
                     touches[t.fingerId]=p;
-                    if(Input.touchCount==1 && TryBeginBuildingDrag(p)) continue;
+                    if(Input.touchCount==1 && TryBeginBuildingDrag(p,t.fingerId)) continue;
                     inertia=Vector3.zero;
                     if(touches.Count==2)
                     {
@@ -589,15 +592,18 @@ namespace DejAra
                     touches[t.fingerId]=p;
                     if(moving!=null)
                     {
-                        if(Vector2.Distance(p,dragStart)>14f) draggingBuilding=true;
-                        if(draggingBuilding) MoveBuilding(p);
+                        if(t.fingerId==movingFingerId)
+                        {
+                            if(Vector2.Distance(p,dragStart)>14f) draggingBuilding=true;
+                            if(draggingBuilding) MoveBuilding(p);
+                        }
                     }
                     else if(touches.Count>=2) UpdatePinch();
                     else Pan(old,p);
                 }
                 else if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled)
                 {
-                    if(moving!=null) EndBuildingDrag();
+                    if(moving!=null && t.fingerId==movingFingerId) EndBuildingDrag();
                     touches.Remove(t.fingerId);
                     if(touches.Count<2)pinchDistance=0;
                 }
@@ -639,16 +645,28 @@ namespace DejAra
             pinchDistance=distance;
         }
 
-        private bool TryBeginBuildingDrag(Vector2 screen)
+        private bool TryBeginBuildingDrag(Vector2 screen,int fingerId)
         {
             Ray ray=cam.ScreenPointToRay(screen);
             RaycastHit hit;
-            if(!Physics.Raycast(ray,out hit,500f))return false;
+            if(!Physics.Raycast(ray,out hit,500f))
+            {
+                selected=null;
+                if(marker)marker.SetActive(false);
+                if(selectedLabel)selectedLabel.text="";
+                return false;
+            }
             Building b=null;
             foreach(var candidate in buildings)
                 if(hit.transform==candidate.root.transform||hit.transform.IsChildOf(candidate.root.transform)){b=candidate;break;}
-            if(b==null)return false;
-            selected=b;moving=b;movingOrigin=b.origin;dragStart=screen;draggingBuilding=false;
+            if(b==null)
+            {
+                selected=null;
+                if(marker)marker.SetActive(false);
+                if(selectedLabel)selectedLabel.text="";
+                return false;
+            }
+            selected=b;moving=b;movingFingerId=fingerId;movingOrigin=b.origin;dragStart=screen;draggingBuilding=false;
             Vector3? ground=ScreenGround(screen);
             grabOffset=ground.HasValue?b.root.transform.position-ground.Value:Vector3.zero;
             if(selectedLabel)selectedLabel.text=PersianName(b.type)+"  •  "+b.size.x+" × "+b.size.y;
@@ -678,7 +696,7 @@ namespace DejAra
             }
             moving.root.transform.position=new Vector3(moving.origin.x+moving.size.x*.5f,.1f,moving.origin.y+moving.size.y*.5f);
             SetMarker(moving.origin,moving.size,new Color(1f,.88f,.24f,.45f));
-            moving=null;draggingBuilding=false;
+            moving=null;movingFingerId=-1;draggingBuilding=false;
         }
 
         private static IEnumerable<Vector2Int> Cells(Vector2Int o,Vector2Int s)
@@ -705,6 +723,7 @@ namespace DejAra
             marker.transform.position=new Vector3(origin.x+size.x*.5f,.18f,origin.y+size.y*.5f);
             marker.transform.localScale=new Vector3(size.x,.025f,size.y);
             markerMaterial.color=color;
+            marker.SetActive(true);
         }
 
         private void BuildHud()
