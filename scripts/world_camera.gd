@@ -1,246 +1,249 @@
 extends Node3D
 
-# Fixed-angle orthographic strategy camera.
-# The viewport is zoomed out to fit the 40x40 grid; pan unlocks only after zoom-in.
-@export var board_size: int = 40
-@export var world_margin: float = 9.0
-@export_range(0.1, 0.9, 0.01) var elevation_degrees: float = 45.0
-@export_range(0.5, 1.0, 0.01) var pan_sensitivity: float = 0.72
-@export var smooth_speed: float = 12.0
+# DejAra camera, modelled on the Clash of Clans feel:
+# - fixed angled orthographic view, no rotation
+# - one finger: the ground stays exactly under the finger (like scrolling a page)
+# - two fingers: zoom around the point between the fingers (and pan with it)
+# - zoomed all the way out: the whole field + border fits the screen height,
+#   with scenery visible left and right
+# - panning stops a little beyond the border, so the empty void is never shown
 
-const AZIMUTH_DEGREES := 45.0
-const FIT_PADDING := 1.08
-const MIN_ORTHO_SIZE := 18.0
-const GROUND_PLANE := Plane(Vector3.UP, 0.0)
+@export var board_size: int = 44
+@export var border_cells: float = 3.0
+@export var scenery_margin: float = 14.0
+
+const ELEVATION_DEG := 33.0
+const AZIMUTH_DEG := 45.0
+const CAMERA_DISTANCE := 150.0
+const MIN_ZOOM_RATIO := 0.36
+const OVERSHOOT_IN := 0.88
+const OVERSHOOT_OUT := 1.05
+const FRICTION := 5.5
+const MAX_FLICK_SPEED := 140.0
 
 var camera: Camera3D
+var ground_plane := Plane(Vector3.UP, 0.0)
+var field_center := Vector3.ZERO
+var right_axis := Vector3(1.0, 0.0, 0.0)
+var forward_axis := Vector3(0.0, 0.0, -1.0)
+var scenery_half: float = 50.0
+var max_ortho: float = 40.0
+var min_ortho: float = 14.0
+var ortho_size: float = 40.0
 var target_position := Vector3.ZERO
-var desired_target_position := Vector3.ZERO
-var current_ortho_size := 48.0
-var desired_ortho_size := 48.0
-var min_ortho_size := MIN_ORTHO_SIZE
-var max_ortho_size := 48.0
-var far_lock_threshold := 47.0
 
 var touch_points: Dictionary = {}
-var previous_pinch_distance := 0.0
-var previous_pinch_midpoint := Vector2.ZERO
-var mouse_is_dragging := false
-var last_mouse_position := Vector2.ZERO
-
-var zoom_anchor_active := false
-var zoom_anchor_world := Vector3.ZERO
-var zoom_anchor_screen := Vector2.ZERO
-var size_uses_width_axis: bool = false
+var pinch_distance: float = 0.0
+var pinch_midpoint := Vector2.ZERO
+var inertia_velocity := Vector3.ZERO
+var last_drag_msec: int = 0
+var mouse_dragging: bool = false
 
 func _ready() -> void:
+	field_center = Vector3(float(board_size) * 0.5, 0.0, float(board_size) * 0.5)
+	var az: float = deg_to_rad(AZIMUTH_DEG)
+	right_axis = Vector3(cos(az), 0.0, -sin(az))
+	forward_axis = Vector3(-sin(az), 0.0, -cos(az))
+
 	camera = Camera3D.new()
 	camera.name = "StrategyCamera3D"
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	camera.near = 0.1
-	camera.far = 300.0
+	camera.near = 1.0
+	camera.far = 400.0
 	add_child(camera)
 
-	var center := Vector3(float(board_size) * 0.5, 0.0, float(board_size) * 0.5)
-	target_position = center
-	desired_target_position = center
-	_recalculate_zoom_limits()
-	_set_camera_transform()
+	target_position = field_center
+	_recalculate_limits(true)
+	_apply_camera()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
 
 func _process(delta: float) -> void:
-	var weight := 1.0 - exp(-smooth_speed * delta)
-	current_ortho_size = lerpf(current_ortho_size, desired_ortho_size, weight)
-	target_position = target_position.lerp(desired_target_position, weight)
-	camera.size = current_ortho_size
-	_clamp_targets()
-	_set_camera_transform()
+	var pinching: bool = touch_points.size() >= 2
+	if not pinching:
+		# Gentle rubber band back into the allowed zoom range.
+		var wanted: float = clampf(ortho_size, min_ortho, max_ortho)
+		if absf(wanted - ortho_size) > 0.01:
+			ortho_size = lerpf(ortho_size, wanted, 1.0 - exp(-9.0 * delta))
+		else:
+			ortho_size = wanted
 
-	if zoom_anchor_active:
-		var after_zoom: Variant = _screen_to_ground(zoom_anchor_screen)
-		if after_zoom != null:
-			var correction: Vector3 = zoom_anchor_world - after_zoom
-			correction.y = 0.0
-			target_position += correction
-			desired_target_position += correction
-			_clamp_targets()
-			_set_camera_transform()
-		if absf(current_ortho_size - desired_ortho_size) < 0.03:
-			zoom_anchor_active = false
+	if touch_points.is_empty() and not mouse_dragging:
+		if inertia_velocity.length() > 0.05:
+			target_position += inertia_velocity * delta
+			inertia_velocity = inertia_velocity * exp(-FRICTION * delta)
+		else:
+			inertia_velocity = Vector3.ZERO
+
+	_clamp_target()
+	_apply_camera()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		_handle_screen_touch(event)
+		_on_touch(event)
 	elif event is InputEventScreenDrag:
-		_handle_screen_drag(event)
+		_on_drag(event)
 	elif event is InputEventMouseButton:
-		_handle_mouse_button(event)
-	elif event is InputEventMouseMotion and mouse_is_dragging:
-		var delta: Vector2 = event.position - last_mouse_position
-		last_mouse_position = event.position
-		_pan_inverted(delta)
+		_on_mouse_button(event)
+	elif event is InputEventMouseMotion:
+		_on_mouse_motion(event)
 
-func _handle_screen_touch(event: InputEventScreenTouch) -> void:
+func _on_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
 		touch_points[event.index] = event.position
+		inertia_velocity = Vector3.ZERO
 		if touch_points.size() == 2:
-			var points: Array = touch_points.values()
-			previous_pinch_midpoint = (points[0] + points[1]) * 0.5
-			previous_pinch_distance = points[0].distance_to(points[1])
-		else:
-			previous_pinch_distance = 0.0
+			var keys: Array = touch_points.keys()
+			var a: Vector2 = touch_points[keys[0]]
+			var b: Vector2 = touch_points[keys[1]]
+			pinch_distance = a.distance_to(b)
+			pinch_midpoint = (a + b) * 0.5
 	else:
 		touch_points.erase(event.index)
-		previous_pinch_distance = 0.0
-		if touch_points.size() == 2:
-			var remaining: Array = touch_points.values()
-			previous_pinch_midpoint = (remaining[0] + remaining[1]) * 0.5
+		if touch_points.size() < 2:
+			pinch_distance = 0.0
+		if touch_points.size() == 1:
+			inertia_velocity = Vector3.ZERO
+		elif touch_points.is_empty():
+			# Only keep the flick if the finger was still moving when it lifted.
+			if Time.get_ticks_msec() - last_drag_msec > 90:
+				inertia_velocity = Vector3.ZERO
 
-func _handle_screen_drag(event: InputEventScreenDrag) -> void:
-	if not touch_points.has(event.index):
-		touch_points[event.index] = event.position
-		return
-
+func _on_drag(event: InputEventScreenDrag) -> void:
+	touch_points[event.index] = event.position
 	if touch_points.size() >= 2:
-		var anchor_before: Variant = _screen_to_ground(previous_pinch_midpoint)
-		touch_points[event.index] = event.position
-		var points: Array = touch_points.values()
-		var new_midpoint: Vector2 = (points[0] + points[1]) * 0.5
-		var new_distance: float = points[0].distance_to(points[1])
-		if previous_pinch_distance > 1.0 and new_distance > 1.0:
-			var zoom_factor := previous_pinch_distance / new_distance
-			_set_zoom_anchored(desired_ortho_size * zoom_factor, new_midpoint, anchor_before)
-		previous_pinch_distance = new_distance
-		previous_pinch_midpoint = new_midpoint
+		_update_pinch()
 	else:
-		# Use physical screen pixels to keep sensitivity consistent across resolutions.
-		_pan_inverted(event.screen_relative)
-		touch_points[event.index] = event.position
+		_drag_world(event.position - event.relative, event.position)
 
-func _handle_mouse_button(event: InputEventMouseButton) -> void:
-	if event.button_index == MOUSE_BUTTON_LEFT:
-		mouse_is_dragging = event.pressed
-		last_mouse_position = event.position
-	elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-		_zoom_at_screen_point(0.90, event.position)
-	elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		_zoom_at_screen_point(1.10, event.position)
-
-func _zoom_at_screen_point(factor: float, screen_point: Vector2) -> void:
-	var anchor: Variant = _screen_to_ground(screen_point)
-	_set_zoom_anchored(desired_ortho_size * factor, screen_point, anchor)
-
-func _set_zoom_anchored(new_size: float, screen_point: Vector2, anchor: Variant) -> void:
-	if anchor == null:
-		desired_ortho_size = clampf(new_size, min_ortho_size, max_ortho_size)
+func _on_mouse_button(event: InputEventMouseButton) -> void:
+	# Touches also create emulated mouse events; ignore those to avoid double moves.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
-	zoom_anchor_world = anchor
-	zoom_anchor_screen = screen_point
-	zoom_anchor_active = true
-	desired_ortho_size = clampf(new_size, min_ortho_size, max_ortho_size)
-	if desired_ortho_size >= far_lock_threshold:
-		zoom_anchor_active = false
-		desired_target_position = Vector3(float(board_size) * 0.5, 0.0, float(board_size) * 0.5)
+	if event.button_index == MOUSE_BUTTON_LEFT:
+		mouse_dragging = event.pressed
+		if event.pressed:
+			inertia_velocity = Vector3.ZERO
+		elif Time.get_ticks_msec() - last_drag_msec > 90:
+			inertia_velocity = Vector3.ZERO
+	elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
+		_zoom_anchored(ortho_size * 0.9, event.position, event.position, false)
+	elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		_zoom_anchored(ortho_size * 1.1, event.position, event.position, false)
+
+func _on_mouse_motion(event: InputEventMouseMotion) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if mouse_dragging:
+		_drag_world(event.position - event.relative, event.position)
+
+func _update_pinch() -> void:
+	var keys: Array = touch_points.keys()
+	var a: Vector2 = touch_points[keys[0]]
+	var b: Vector2 = touch_points[keys[1]]
+	var new_distance: float = a.distance_to(b)
+	var new_mid: Vector2 = (a + b) * 0.5
+	if pinch_distance > 1.0 and new_distance > 1.0:
+		var factor: float = pinch_distance / new_distance
+		_zoom_anchored(ortho_size * factor, pinch_midpoint, new_mid, true)
+	pinch_distance = new_distance
+	pinch_midpoint = new_mid
+
+# Keeps the ground point that was under from_point under to_point after zooming.
+func _zoom_anchored(new_size: float, from_point: Vector2, to_point: Vector2, allow_overshoot: bool) -> void:
+	var before: Variant = _screen_to_ground(from_point)
+	var low: float = min_ortho
+	var high: float = max_ortho
+	if allow_overshoot:
+		low = min_ortho * OVERSHOOT_IN
+		high = max_ortho * OVERSHOOT_OUT
+	ortho_size = clampf(new_size, low, high)
+	camera.size = ortho_size
+	var after: Variant = _screen_to_ground(to_point)
+	if before != null and after != null:
+		var point_before: Vector3 = before
+		var point_after: Vector3 = after
+		var shift: Vector3 = point_before - point_after
+		shift.y = 0.0
+		target_position += shift
+		_clamp_target()
+		_apply_camera()
+
+# The ground follows the finger: the point under the old finger position
+# ends up under the new finger position.
+func _drag_world(from_point: Vector2, to_point: Vector2) -> void:
+	var from_ground: Variant = _screen_to_ground(from_point)
+	var to_ground: Variant = _screen_to_ground(to_point)
+	if from_ground == null or to_ground == null:
+		return
+	var point_from: Vector3 = from_ground
+	var point_to: Vector3 = to_ground
+	var shift: Vector3 = point_from - point_to
+	shift.y = 0.0
+	target_position += shift
+	_clamp_target()
+	_apply_camera()
+
+	var now: int = Time.get_ticks_msec()
+	var dt: float = float(now - last_drag_msec) / 1000.0
+	if last_drag_msec > 0 and dt > 0.0005 and dt < 0.2:
+		var speed_vector: Vector3 = shift / dt
+		if speed_vector.length() > MAX_FLICK_SPEED:
+			speed_vector = speed_vector.normalized() * MAX_FLICK_SPEED
+		inertia_velocity = inertia_velocity.lerp(speed_vector, 0.35)
+	last_drag_msec = now
 
 func _screen_to_ground(screen_point: Vector2) -> Variant:
 	if camera == null:
 		return null
-	var ray_origin := camera.project_ray_origin(screen_point)
-	var ray_direction := camera.project_ray_normal(screen_point)
-	return GROUND_PLANE.intersects_ray(ray_origin, ray_direction)
+	var origin: Vector3 = camera.project_ray_origin(screen_point)
+	var direction: Vector3 = camera.project_ray_normal(screen_point)
+	return ground_plane.intersects_ray(origin, direction)
 
-func _pan_inverted(screen_delta: Vector2) -> void:
-	if current_ortho_size >= far_lock_threshold:
-		desired_target_position = Vector3(float(board_size) * 0.5, 0.0, float(board_size) * 0.5)
-		return
-
-	zoom_anchor_active = false
-	var viewport_size := get_viewport().get_visible_rect().size
-	var pixel_axis := maxf(viewport_size.x if size_uses_width_axis else viewport_size.y, 1.0)
-	var units_per_pixel := current_ortho_size / pixel_axis
-	var right := camera.global_transform.basis.x
-	right.y = 0.0
-	right = right.normalized()
-	var up_ground := camera.global_transform.basis.y
-	up_ground.y = 0.0
-	up_ground = up_ground.normalized()
-	var elevation_sine := maxf(sin(deg_to_rad(elevation_degrees)), 0.1)
-
-	# Inverted drag: finger left -> camera moves left -> world appears right.
-	# Finger up (negative screen Y) -> camera moves screen-up -> world appears down.
-	var world_delta := right * screen_delta.x * units_per_pixel
-	world_delta += up_ground * (-screen_delta.y) * units_per_pixel / elevation_sine
-	desired_target_position += world_delta * pan_sensitivity
-	_clamp_targets()
-
-func _recalculate_zoom_limits() -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
-	var aspect := maxf(viewport_size.x / maxf(viewport_size.y, 1.0), 0.25)
-	var elevation := deg_to_rad(elevation_degrees)
-	var scene_span := float(board_size)
-	# Square map projection in the camera's right/up axes at 45-degree azimuth.
-	var projected_width := scene_span * sqrt(2.0) * cos(elevation)
-	var projected_height := scene_span * sqrt(2.0) * sin(elevation)
-	size_uses_width_axis = aspect < 1.0
-	camera.keep_aspect = Camera3D.KEEP_WIDTH if size_uses_width_axis else Camera3D.KEEP_HEIGHT
-	if size_uses_width_axis:
-		max_ortho_size = maxf(projected_width, projected_height * aspect) * FIT_PADDING
+func _recalculate_limits(reset_zoom: bool) -> void:
+	var size_px: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = maxf(size_px.x / maxf(size_px.y, 1.0), 0.5)
+	var elev: float = deg_to_rad(ELEVATION_DEG)
+	var diamond_half: float = (float(board_size) * 0.5 + border_cells) * sqrt(2.0)
+	scenery_half = diamond_half + scenery_margin
+	# Zoomed all the way out: screen height ~ the height of the whole field diamond.
+	var fit_height: float = 2.0 * diamond_half * sin(elev) * 1.04
+	var fit_width: float = 2.0 * diamond_half / aspect
+	max_ortho = maxf(fit_height, fit_width)
+	min_ortho = max_ortho * MIN_ZOOM_RATIO
+	if reset_zoom:
+		ortho_size = max_ortho
 	else:
-		max_ortho_size = maxf(projected_height, projected_width / aspect) * FIT_PADDING
-	min_ortho_size = maxf(MIN_ORTHO_SIZE, max_ortho_size * 0.34)
-	far_lock_threshold = max_ortho_size * 0.985
-	current_ortho_size = max_ortho_size
-	desired_ortho_size = max_ortho_size
+		ortho_size = clampf(ortho_size, min_ortho * OVERSHOOT_IN, max_ortho * OVERSHOOT_OUT)
 
-func _clamp_targets() -> void:
-	var center := Vector3(float(board_size) * 0.5, 0.0, float(board_size) * 0.5)
-	if desired_ortho_size >= far_lock_threshold:
-		desired_target_position = center
-		target_position = target_position.lerp(center, 0.25)
-		return
+func _clamp_target() -> void:
+	var size_px: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = maxf(size_px.x / maxf(size_px.y, 1.0), 0.5)
+	var elev: float = deg_to_rad(ELEVATION_DEG)
+	var half_width: float = ortho_size * aspect * 0.5
+	var half_height: float = ortho_size * 0.5 / maxf(sin(elev), 0.1)
+	var limit_u: float = maxf(scenery_half - half_width, 0.0)
+	var limit_v: float = maxf(scenery_half - half_height, 0.0)
+	var offset: Vector3 = target_position - field_center
+	var u: float = clampf(offset.dot(right_axis), -limit_u, limit_u)
+	var v: float = clampf(offset.dot(forward_axis), -limit_v, limit_v)
+	target_position = field_center + right_axis * u + forward_axis * v
 
-	var viewport_size := get_viewport().get_visible_rect().size
-	var aspect := maxf(viewport_size.x / maxf(viewport_size.y, 1.0), 0.25)
-	var elevation := deg_to_rad(elevation_degrees)
-	var half_width := desired_ortho_size * 0.5 if size_uses_width_axis else desired_ortho_size * aspect * 0.5
-	var half_height_screen := desired_ortho_size / aspect if size_uses_width_axis else desired_ortho_size
-	var half_height_ground := half_height_screen / (2.0 * maxf(sin(elevation), 0.1))
-	var diagonal_component := 0.70710678
-	var half_extent_x := half_width * diagonal_component + half_height_ground * diagonal_component
-	var half_extent_z := half_extent_x
-	var world_min := -world_margin
-	var world_max := float(board_size) + world_margin
-	var available := world_max - world_min
-
-	if half_extent_x * 2.0 >= available:
-		desired_target_position.x = center.x
-	else:
-		desired_target_position.x = clampf(desired_target_position.x, world_min + half_extent_x, world_max - half_extent_x)
-	if half_extent_z * 2.0 >= available:
-		desired_target_position.z = center.z
-	else:
-		desired_target_position.z = clampf(desired_target_position.z, world_min + half_extent_z, world_max - half_extent_z)
-
-func _set_camera_transform() -> void:
+func _apply_camera() -> void:
 	if camera == null:
 		return
-	camera.size = current_ortho_size
-	var elevation := deg_to_rad(elevation_degrees)
-	var azimuth := deg_to_rad(AZIMUTH_DEGREES)
+	camera.size = ortho_size
+	var elev: float = deg_to_rad(ELEVATION_DEG)
+	var az: float = deg_to_rad(AZIMUTH_DEG)
 	var direction := Vector3(
-		cos(elevation) * sin(azimuth),
-		sin(elevation),
-		cos(elevation) * cos(azimuth)
+		cos(elev) * sin(az),
+		sin(elev),
+		cos(elev) * cos(az)
 	).normalized()
-	var camera_distance := maxf(120.0, current_ortho_size * 2.5)
-	camera.global_position = target_position + direction * camera_distance
+	camera.global_position = target_position + direction * CAMERA_DISTANCE
 	camera.look_at(target_position, Vector3.UP)
 
 func _on_viewport_size_changed() -> void:
-	var old_zoom_ratio := desired_ortho_size / maxf(max_ortho_size, 0.001)
-	_recalculate_zoom_limits()
-	desired_ortho_size = clampf(max_ortho_size * old_zoom_ratio, min_ortho_size, max_ortho_size)
-	zoom_anchor_active = false
-	_clamp_targets()
-	_set_camera_transform()
+	_recalculate_limits(false)
+	_clamp_target()
+	_apply_camera()
