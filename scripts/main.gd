@@ -3,8 +3,9 @@ extends Node3D
 # DejAra: 40x40 build grid, data-driven footprints, and a procedural prototype citadel.
 const BOARD_SIZE: int = 40
 const WORLD_MARGIN: float = 9.0
-const WORLD_SIZE: float = float(BOARD_SIZE) + WORLD_MARGIN * 2.0
+const WORLD_SIZE: float = 58.0 # 40 build cells + 9 world units of margin on each side.
 const CameraRig = preload("res://scripts/world_camera.gd")
+const CITADEL_ORIGIN := Vector2i(18, 18)
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
 # Values verified against public Clash references are cited in README.
@@ -31,7 +32,7 @@ var placed_buildings: Array[Dictionary] = []
 var building_serial: int = 0
 
 func _ready() -> void:
-	_reserve_building("Citadel", Vector2i(18, 18))
+	_reserve_building("Citadel", CITADEL_ORIGIN)
 	_build_environment()
 	_build_landscape()
 	_build_grid()
@@ -268,8 +269,8 @@ func _add_rock(position_3d: Vector3, scale_factor: float) -> void:
 
 func _build_citadel() -> void:
 	var footprint: Vector2i = BUILDING_FOOTPRINTS["Citadel"]
-	var center_x := 18.0 + float(footprint.x) * 0.5
-	var center_z := 18.0 + float(footprint.y) * 0.5
+	var center_x := float(CITADEL_ORIGIN.x) + float(footprint.x) * 0.5
+	var center_z := float(CITADEL_ORIGIN.y) + float(footprint.y) * 0.5
 	var citadel := Node3D.new()
 	citadel.name = "Citadel_4x4"
 	citadel.position = Vector3(center_x, 0.0, center_z)
