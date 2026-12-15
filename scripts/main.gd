@@ -521,6 +521,12 @@ func _add_multimesh(mm: MultiMesh, node_name: String, material: Material) -> voi
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 
+func _inside_village_visual_zone(x: float, z: float) -> bool:
+	# The complete 44x44 tile field plus its 3-cell non-buildable border.
+	var min_edge: float = -float(BORDER_CELLS)
+	var max_edge: float = float(BOARD_SIZE + BORDER_CELLS)
+	return x >= min_edge and x <= max_edge and z >= min_edge and z <= max_edge
+
 func _inside_lake(x: float, z: float, lakes: Array[Vector3]) -> bool:
 	for lake in lakes:
 		var lake_data: Vector3 = lake
@@ -576,7 +582,9 @@ func _build_scenery() -> void:
 		var z: float = rng.randf_range(-54.0, 98.0)
 		var dx: float = absf(x - FIELD_CENTER.x)
 		var dz: float = absf(z - FIELD_CENTER.z)
-		if dx + dz > 76.0 or (dx < 34.0 and dz < 34.0):
+		if _inside_village_visual_zone(x, z):
+			continue
+		if dx + dz > 76.0:
 			continue
 		if _inside_lake(x, z, lakes):
 			continue
@@ -633,7 +641,7 @@ func _build_scenery() -> void:
 		var z: float = rng.randf_range(-52.0, 96.0)
 		var dx: float = absf(x - FIELD_CENTER.x)
 		var dz: float = absf(z - FIELD_CENTER.z)
-		if dx + dz < 42.0 or _inside_lake(x, z, lakes):
+		if _inside_village_visual_zone(x, z) or _inside_lake(x, z, lakes) or dx + dz < 42.0:
 			shrubs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0)))
 			continue
 		var size_value: float = rng.randf_range(0.35, 0.75)
@@ -642,6 +650,9 @@ func _build_scenery() -> void:
 	for i in range(180):
 		var x: float = rng.randf_range(-52.0, 96.0)
 		var z: float = rng.randf_range(-52.0, 96.0)
+		if _inside_village_visual_zone(x, z) or _inside_lake(x, z, lakes):
+			rocks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0)))
+			continue
 		var size_value: float = rng.randf_range(0.35, 1.0)
 		rocks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size_value, size_value * 0.55, size_value * 0.8)), Vector3(x, 0.20, z)))
 		rocks.set_instance_color(i, Color(0.43, 0.42, 0.38) * rng.randf_range(0.82, 1.12))
