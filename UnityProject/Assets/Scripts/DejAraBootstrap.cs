@@ -33,6 +33,27 @@ namespace DejAra
                 {"Trap", new Vector2Int(1,1)}, {"Decoration", new Vector2Int(1,1)}
             };
 
+        private static readonly Dictionary<int, Dictionary<string, int>> TownHallLimits =
+            new Dictionary<int, Dictionary<string, int>>
+            {
+                {1, new Dictionary<string, int>
+                    {
+                        {"GoldMine",1},{"ElixirCollector",1},{"GoldStorage",1},{"ElixirStorage",1},
+                        {"Barracks",1},{"ArmyCamp",1},{"Cannon",2},{"BuilderHut",2}
+                    }}
+            };
+
+        private static readonly Dictionary<string, float> BuildingHeights =
+            new Dictionary<string, float>
+            {
+                {"Citadel",5.6f},{"GoldMine",2.2f},{"ElixirCollector",2.5f},
+                {"GoldStorage",2.8f},{"ElixirStorage",2.2f},{"Barracks",2.8f},
+                {"ArmyCamp",1.4f},{"BuilderHut",1.3f}
+            };
+
+        private static readonly Dictionary<uint, Material> SharedMaterials = new Dictionary<uint, Material>();
+        private int citadelLevel = 1;
+
         private static readonly (string type, Vector2Int cell)[] StartingVillage =
         {
             ("Citadel", new Vector2Int(20,20)),
@@ -281,6 +302,36 @@ namespace DejAra
             foreach(var entry in StartingVillage) TryPlace(entry.type,entry.cell);
         }
 
+        public bool CanPlaceBuilding(string type,Vector2Int origin) { return CanPlace(type,origin); }
+        public bool TryPlaceBuilding(string type,Vector2Int origin) { return TryPlace(type,origin); }
+        public Vector2Int GetBuildingFootprint(string type)
+        {
+            return Footprints.ContainsKey(type) ? Footprints[type] : Vector2Int.zero;
+        }
+        public int GetBuildingLimit(string type)
+        {
+            Dictionary<string,int> limits;
+            int value;
+            return TownHallLimits.TryGetValue(citadelLevel,out limits) && limits.TryGetValue(type,out value) ? value : 0;
+        }
+        public int CountBuildings(string type)
+        {
+            int count=0;
+            foreach(var building in buildings) if(building.type==type) count++;
+            return count;
+        }
+        public bool RemoveBuilding(string id)
+        {
+            Building b;
+            if(!byId.TryGetValue(id,out b)) return false;
+            foreach(var cell in Cells(b.origin,b.size)) occupied.Remove(cell);
+            buildings.Remove(b); byId.Remove(id);
+            if(selected==b) { selected=null; if(marker) marker.SetActive(false); if(selectedLabel) selectedLabel.text=""; }
+            Destroy(b.root);
+            RefreshGrid();
+            return true;
+        }
+
         private bool CanPlace(string type,Vector2Int origin,string ignoreId=null)
         {
             if(!Footprints.ContainsKey(type)) return false;
@@ -331,6 +382,38 @@ namespace DejAra
                     }
                     Part(root,PrimitiveType.Cube,new Vector3(0,.96f,1.68f),new Vector3(.78f,1.28f,.1f),new Color(.19f,.20f,.19f));
                     break;
+                case "Cannon":
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.16f,0),new Vector3(2.7f,.32f,2.7f),new Color(.52f,.46f,.36f));
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.78f,0),new Vector3(1.7f,.95f,1.7f),stone);
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,1.35f,.48f),new Vector3(.48f,.42f,1.55f),new Color(.25f,.27f,.29f));
+                    Part(root,PrimitiveType.Cube,new Vector3(0,1.35f,1.05f),new Vector3(.38f,.34f,.18f),gold);
+                    break;
+                case "ArcherTower":
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.16f,0),new Vector3(2.6f,.32f,2.6f),new Color(.52f,.46f,.36f));
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,1.05f,0),new Vector3(1.0f,1.8f,1.0f),stone);
+                    Part(root,PrimitiveType.Cube,new Vector3(0,2.05f,0),new Vector3(2.5f,.22f,2.5f),gold);
+                    foreach(float x in new[]{-.95f,.95f}) foreach(float z in new[]{-.95f,.95f})
+                        Part(root,PrimitiveType.Cylinder,new Vector3(x,2.9f,z),new Vector3(.16f,1.65f,.16f),new Color(.42f,.28f,.17f));
+                    Part(root,PrimitiveType.Cube,new Vector3(0,3.8f,0),new Vector3(2.15f,.18f,2.15f),teal);
+                    break;
+                case "Laboratory":
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.12f,0),new Vector3(2.7f,.24f,2.7f),new Color(.52f,.46f,.36f));
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.95f,0),new Vector3(2.0f,1.5f,2.0f),pale);
+                    Part(root,PrimitiveType.Sphere,new Vector3(0,1.95f,0),new Vector3(1.55f,.95f,1.55f),teal);
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,2.55f,0),new Vector3(.2f,.42f,.2f),gold);
+                    break;
+                case "Wall":
+                    Part(root,PrimitiveType.Cube,new Vector3(0,.45f,0),new Vector3(.94f,.9f,.94f),stone);
+                    Part(root,PrimitiveType.Cube,new Vector3(0,.94f,0),new Vector3(1f,.12f,1f),gold);
+                    break;
+                case "Trap":
+                    Part(root,PrimitiveType.Cube,new Vector3(0,.08f,0),new Vector3(.85f,.16f,.85f),new Color(.35f,.28f,.20f));
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.28f,0),new Vector3(.42f,.4f,.42f),new Color(.76f,.24f,.18f));
+                    break;
+                case "Decoration":
+                    Part(root,PrimitiveType.Cylinder,new Vector3(0,.12f,0),new Vector3(.9f,.24f,.9f),gold);
+                    Part(root,PrimitiveType.Sphere,new Vector3(0,.75f,0),new Vector3(.55f,1.1f,.55f),teal);
+                    break;
                 case "GoldMine":
                     Part(root,PrimitiveType.Cube,new Vector3(0,.1f,0),new Vector3(2.7f,.2f,2.7f),new Color(.52f,.46f,.36f));
                     Part(root,PrimitiveType.Cube,new Vector3(-.15f,.65f,.1f),new Vector3(1.9f,.9f,1.6f),new Color(.38f,.33f,.29f));
@@ -377,8 +460,9 @@ namespace DejAra
                     break;
             }
             var box=root.AddComponent<BoxCollider>();
-            box.center=new Vector3(0,1f,0);
-            box.size=new Vector3(Footprints[type].x,2.4f,Footprints[type].y);
+            float hitHeight=BuildingHeights.ContainsKey(type)?BuildingHeights[type]:2.4f;
+            box.center=new Vector3(0,hitHeight*.5f,0);
+            box.size=new Vector3(Footprints[type].x,hitHeight,Footprints[type].y);
             return root;
         }
 
@@ -396,8 +480,17 @@ namespace DejAra
         {
             var renderer=go.GetComponent<Renderer>();
             if(!renderer)return;
-            var mat=new Material(Shader.Find("Standard"));
-            mat.color=color;mat.SetFloat("_Glossiness",.18f);
+            Color32 c=color;
+            uint key=((uint)c.r<<24)|((uint)c.g<<16)|((uint)c.b<<8)|c.a;
+            Material mat;
+            if(!SharedMaterials.TryGetValue(key,out mat))
+            {
+                mat=new Material(Shader.Find("Standard"));
+                mat.color=color;
+                mat.SetFloat("_Glossiness",.18f);
+                mat.enableInstancing=true;
+                SharedMaterials[key]=mat;
+            }
             renderer.sharedMaterial=mat;
         }
 
