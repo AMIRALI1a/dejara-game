@@ -31,6 +31,7 @@ var last_mouse_position := Vector2.ZERO
 var zoom_anchor_active := false
 var zoom_anchor_world := Vector3.ZERO
 var zoom_anchor_screen := Vector2.ZERO
+var size_uses_width_axis: bool = false
 
 func _ready() -> void:
 	camera = Camera3D.new()
@@ -155,8 +156,9 @@ func _pan_inverted(screen_delta: Vector2) -> void:
 		return
 
 	zoom_anchor_active = false
-	var viewport_height := maxf(get_viewport().get_visible_rect().size.y, 1.0)
-	var units_per_pixel := current_ortho_size / viewport_height
+	var viewport_size := get_viewport().get_visible_rect().size
+	var pixel_axis := maxf(viewport_size.x if size_uses_width_axis else viewport_size.y, 1.0)
+	var units_per_pixel := current_ortho_size / pixel_axis
 	var right := camera.global_transform.basis.x
 	right.y = 0.0
 	right = right.normalized()
@@ -180,7 +182,12 @@ func _recalculate_zoom_limits() -> void:
 	# Square map projection in the camera's right/up axes at 45-degree azimuth.
 	var projected_width := scene_span * sqrt(2.0) * cos(elevation)
 	var projected_height := scene_span * sqrt(2.0) * sin(elevation)
-	max_ortho_size = maxf(projected_height, projected_width / aspect) * FIT_PADDING
+	size_uses_width_axis = aspect < 1.0
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if size_uses_width_axis else Camera3D.KEEP_HEIGHT
+	if size_uses_width_axis:
+		max_ortho_size = maxf(projected_width, projected_height * aspect) * FIT_PADDING
+	else:
+		max_ortho_size = maxf(projected_height, projected_width / aspect) * FIT_PADDING
 	min_ortho_size = maxf(MIN_ORTHO_SIZE, max_ortho_size * 0.34)
 	far_lock_threshold = max_ortho_size * 0.985
 	current_ortho_size = max_ortho_size
@@ -196,8 +203,9 @@ func _clamp_targets() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var aspect := maxf(viewport_size.x / maxf(viewport_size.y, 1.0), 0.25)
 	var elevation := deg_to_rad(elevation_degrees)
-	var half_width := desired_ortho_size * aspect * 0.5
-	var half_height_ground := desired_ortho_size / (2.0 * maxf(sin(elevation), 0.1))
+	var half_width := desired_ortho_size * 0.5 if size_uses_width_axis else desired_ortho_size * aspect * 0.5
+	var half_height_screen := desired_ortho_size / aspect if size_uses_width_axis else desired_ortho_size
+	var half_height_ground := half_height_screen / (2.0 * maxf(sin(elevation), 0.1))
 	var diagonal_component := 0.70710678
 	var half_extent_x := half_width * diagonal_component + half_height_ground * diagonal_component
 	var half_extent_z := half_extent_x
