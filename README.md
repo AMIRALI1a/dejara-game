@@ -1,18 +1,70 @@
-# DejAra | دژآرا
+# DejAra | دژآرا — Grid & Camera Foundation
 
-Godot 4 prototype — isometric village foundation.
+Godot 4 mobile strategy prototype, using original DejAra visuals and Clash-like base-building conventions.
 
-## Current prototype
-- 24×24 buildable checker grid.
-- Fixed diagonal/isometric camera with eased movement and zoom.
-- Camera locks to the center at maximum zoom-out.
-- Camera pan is bounded to the surrounding landscape.
-- Procedural low-poly citadel, trees, pond, rocks and perimeter.
-- GL Compatibility renderer for broad mobile compatibility.
+## Map
+- Buildable map: **40 × 40 cells** (1 world unit per cell).
+- The public CoC base editor describes the Home Village grid as **44 × 44 tiles**. DejAra deliberately uses 40 × 40 as requested; it is not an exact reproduction of the Clash map dimensions.
+- Cell coordinates are integer `(x, z)`, zero-based. Cell centers are at `(x + 0.5, z + 0.5)`.
+- Each building is defined by a width × depth footprint. The occupancy map records every cell under each building, not just its center.
+- A placement is rejected if its footprint crosses the 40 × 40 border or overlaps any occupied cell.
 
-## Controls
-- Touch: one finger to pan while zoomed in; two fingers to zoom.
-- Desktop: left mouse drag to pan while zoomed in; mouse wheel to zoom.
+## Building footprints
+| DejAra building type | Footprint | Basis |
+|---|---:|---|
+| Citadel (Town-Hall equivalent) | 4 × 4 | Clash Town Hall reference |
+| Army Camp | 4 × 4 | Clash Home Village reference |
+| Cannon | 3 × 3 | Clash reference |
+| Archer Tower | 3 × 3 | Clash reference |
+| Gold Mine | 3 × 3 | Clash reference |
+| Elixir Collector | 3 × 3 | Clash reference |
+| Gold / Elixir Storage | 3 × 3 | Clash reference |
+| Barracks / Laboratory | 3 × 3 | DejAra prototype choice pending exact reference validation |
+| Builder Hut | 2 × 2 | DejAra prototype choice |
+| Wall / Trap / Decoration | 1 × 1 | Wall 1 × 1 reference; trap/decor are DejAra defaults |
 
-## Important
-This is a procedural greybox/art-direction prototype, not final production art. No external Clash of Clans assets are used. The next development phase should add placement validation, building footprints, selection, resources, saving and battle systems after the visual/camera foundation is tested on the target phone.
+These footprints are initial placement rules, not a claim that Supercell publishes a complete official tile-size table. Clash building dimensions are generally established from game data and observed base-editor layouts. Where a building’s footprint has not been independently confirmed, the size is explicitly marked as a DejAra design choice.
+
+## Camera and touch
+- Orthographic projection; fixed azimuth/elevation (no free rotation).
+- Zoom-to-fit is recalculated from viewport aspect ratio so portrait/landscape windows do not use the same fixed zoom value.
+- At maximum zoom-out the camera locks to the center of the 40 × 40 map.
+- Zooming in unlocks panning; panning is clamped to the surrounding scenic world.
+- One-finger drag is inverted per the requested control scheme:
+  - finger moves up → camera/view moves down (world appears to move down);
+  - finger moves left → camera/view moves right (world appears to move right).
+- Pinch zoom uses the midpoint of the two touches as a ground-plane anchor. The same world point is held under that midpoint while the orthographic camera size changes, preventing unintended lateral drift.
+- Touch drag uses `InputEventScreenDrag.screen_relative` for resolution-independent physical-pixel deltas.
+
+## Performance
+- 1,600 ground cells render through one MultiMesh.
+- Grid lines render through one MultiMesh.
+- Ground-cell colors are unshaded to avoid the black-ground issue discovered in the first prototype.
+- Small stylized environment, limited shadow distance and no high-cost post-processing.
+
+## Current implementation boundary
+This commit implements the 40×40 occupancy foundation and camera/touch behavior. It reserves the Citadel at cells (18,18) through (21,21), exactly 4×4 cells. The placement-validation API is ready for future building selection/ghost UI; full interactive drag-to-place, rotation, wall drawing, range overlays, saving, battle rules and polished final art are not yet implemented.
+
+## References
+- CoC community base editor: 44×44 tile Home Village grid and per-building footprints: https://cocwiki.com/tools/base-editor
+- Town Hall 4×4 (game-data-derived community reference): https://goblinsfarm.com/wiki/buildings/town-hall.html
+- Army Camp 4×4 and historical resize note: https://clashofclans.fandom.com/wiki/Army_Camp
+- Cannon 3×3: https://goblinsfarm.com/wiki/buildings/cannon.html
+- Archer Tower 3×3: https://goblinsfarm.com/wiki/buildings/archer-tower.html
+- Gold Mine 3×3: https://goblinsfarm.com/wiki/buildings/gold-mine.html
+- Elixir Collector 3×3: https://goblinsfarm.com/wiki/buildings/elixir-collector.html
+- Gold Storage 3×3: https://clashofclans.fandom.com/wiki/Gold_Storage
+- Godot GridMap uniform-cell principle: https://docs.godotengine.org/en/stable/classes/class_gridmap.html
+- Godot screen-relative touch deltas: https://docs.godotengine.org/en/stable/classes/class_inputeventscreendrag.html
+- Godot Camera3D ray projection for ground-plane anchoring: https://docs.godotengine.org/en/stable/classes/class_camera3d.html
+
+## Test checklist
+1. Confirm all 40 × 40 cells are visible and countable at high zoom.
+2. Confirm Citadel footprint occupies the 4 × 4 cells from (18,18) through (21,21).
+3. Confirm an attempted building at an occupied cell is rejected.
+4. Confirm a 3 × 3 building fits in empty cells and is rejected if any occupied cell overlaps.
+5. On phone: drag up/left and verify inverse view movement.
+6. On phone: pinch with a fixed midpoint and verify the same terrain feature remains under the midpoint.
+7. At maximum zoom-out, verify panning is locked and map is centered.
+8. Zoom in and pan to every edge; no empty void should appear beyond the scenic bounds.
+9. Verify on the target Android device; no real-device test has been performed by the authoring environment.
