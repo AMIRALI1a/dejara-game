@@ -30,6 +30,7 @@ const BUILDING_FOOTPRINTS = {
 var occupied_cells: Dictionary = {}
 var placed_buildings: Array[Dictionary] = []
 var building_serial: int = 0
+var grid_tiles_multimesh: MultiMesh
 
 func _ready() -> void:
 	_reserve_building("Citadel", CITADEL_ORIGIN)
@@ -76,6 +77,7 @@ func remove_building(building_id: String) -> bool:
 			for x in range(origin.x, origin.x + footprint.x):
 				occupied_cells.erase(Vector2i(x, z))
 		placed_buildings.remove_at(i)
+		_refresh_grid_cell_colors()
 		return true
 	return false
 
@@ -94,6 +96,7 @@ func _reserve_building(building_type: String, origin: Vector2i) -> bool:
 		"origin": origin,
 		"footprint": footprint
 	})
+	_refresh_grid_cell_colors()
 	return true
 
 func _build_environment() -> void:
@@ -151,6 +154,7 @@ func _build_grid() -> void:
 	tile_material.roughness = 1.0
 
 	var tiles := MultiMesh.new()
+	grid_tiles_multimesh = tiles
 	tiles.transform_format = MultiMesh.TRANSFORM_3D
 	tiles.use_colors = true
 	tiles.mesh = tile_mesh
@@ -199,6 +203,24 @@ func _build_grid() -> void:
 	line_instance.multimesh = lines
 	line_instance.material_override = line_material
 	grid_root.add_child(line_instance)
+	_refresh_grid_cell_colors()
+
+func _refresh_grid_cell_colors() -> void:
+	if grid_tiles_multimesh == null:
+		return
+	var index := 0
+	for z in range(BOARD_SIZE):
+		for x in range(BOARD_SIZE):
+			var cell := Vector2i(x, z)
+			var color: Color
+			if occupied_cells.has(cell):
+				color = Color(0.76, 0.61, 0.30)
+			elif (x + z) % 2 == 0:
+				color = Color(0.50, 0.68, 0.42)
+			else:
+				color = Color(0.44, 0.61, 0.37)
+			grid_tiles_multimesh.set_instance_color(index, color)
+			index += 1
 
 func _build_scenery() -> void:
 	# The buildable area is clear. Scenery sits outside the 40x40 cells.
