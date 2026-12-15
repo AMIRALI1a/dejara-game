@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 	_set_camera_transform()
 
 	if zoom_anchor_active:
-		var after_zoom := _screen_to_ground(zoom_anchor_screen)
+		var after_zoom: Variant = _screen_to_ground(zoom_anchor_screen)
 		if after_zoom != null:
 			var correction: Vector3 = zoom_anchor_world - after_zoom
 			correction.y = 0.0
