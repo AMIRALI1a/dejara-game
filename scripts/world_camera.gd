@@ -52,9 +52,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			mouse_dragging = event.pressed
 			last_mouse_position = event.position
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom(-1.0)
+			_zoom(-0.12)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom(1.0)
+			_zoom(0.12)
 	elif event is InputEventMouseMotion and mouse_dragging:
 		_pan(event.position - last_mouse_position)
 		last_mouse_position = event.position
@@ -73,7 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var pinch_distance: float = points[0].distance_to(points[1])
 			if last_pinch_distance > 0.0:
 				var change := pinch_distance - last_pinch_distance
-				_zoom(-change * zoom_sensitivity)
+				_zoom(-change * zoom_sensitivity * 0.15)
 			last_pinch_distance = pinch_distance
 		else:
 			_pan(event.position - previous)
