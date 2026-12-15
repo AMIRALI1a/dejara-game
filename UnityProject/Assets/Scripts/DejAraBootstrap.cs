@@ -525,9 +525,9 @@ namespace DejAra
             float half=(BoardSize*.5f+BorderCells)*Mathf.Sqrt(2f);
             float fitHeight=2f*half*Mathf.Sin(Elevation*Mathf.Deg2Rad)*1.04f;
             float fitWidth=2f*half/aspect;
-            maxZoom=Mathf.Max(fitHeight,fitWidth);
-            minZoom=maxZoom*MinZoomRatio;
-            orthoSize=reset?maxZoom:Mathf.Clamp(orthoSize,minZoom,maxZoom*1.05f);
+            maxOrtho=Mathf.Max(fitHeight,fitWidth);
+            minOrtho=maxOrtho*MinZoomRatio;
+            orthoSize=reset?maxOrtho:Mathf.Clamp(orthoSize,minOrtho,maxOrtho*1.05f);
         }
 
         private void ApplyCamera()
