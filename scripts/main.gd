@@ -233,8 +233,8 @@ func _build_citadel() -> void:
 func _build_camera() -> void:
 	camera_rig = CameraRig.new()
 	camera_rig.name = "WorldCamera"
-	camera_rig.board_size = BOARD_SIZE
-	camera_rig.world_margin = WORLD_MARGIN
+	camera_rig.set("board_size", BOARD_SIZE)
+	camera_rig.set("world_margin", WORLD_MARGIN)
 	add_child(camera_rig)
 
 func _build_hud() -> void:
