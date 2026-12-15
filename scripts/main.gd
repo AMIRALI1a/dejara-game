@@ -359,10 +359,10 @@ func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.30, 0.46, 0.27)
+	env.background_color = Color(0.58, 0.62, 0.59)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.84, 0.88, 0.82)
-	env.ambient_light_energy = 0.80
+	env.ambient_light_color = Color(0.88, 0.86, 0.78)
+	env.ambient_light_energy = 0.92
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
 	world.environment = env
@@ -371,9 +371,9 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.15
-	sun.shadow_enabled = false
+	sun.light_color = Color(1.0, 0.91, 0.78)
+	sun.light_energy = 1.10
+	sun.shadow_enabled = true
 	add_child(sun)
 
 # Flat colored rectangle on the ground (used for ground, border and path).
@@ -389,21 +389,47 @@ func _add_flat(center: Vector3, size: Vector2, color: Color, height: float, node
 	add_child(plane)
 
 func _build_landscape() -> void:
-	# Large scenic ground that fills everything the camera can ever see.
-	_add_flat(FIELD_CENTER, Vector2(170.0, 170.0), Color(0.31, 0.47, 0.28), 0.0, "ScenicGround")
+	# A softly mottled earth-and-grass surface replaces the single flat green sheet.
+	var ground := MeshInstance3D.new()
+	ground.name = "ScenicGround"
+	var ground_mesh := PlaneMesh.new()
+	ground_mesh.size = Vector2(170.0, 170.0)
+	ground.mesh = ground_mesh
+	ground.position = FIELD_CENTER
+	var ground_material := _mat(Color(0.88, 0.88, 0.82), 1.0)
+	ground_material.albedo_texture = _make_ground_texture()
+	ground_material.uv1_scale = Vector3(22.0, 1.0, 22.0)
+	ground.material_override = ground_material
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
 
-	# Stone path around the border (4 cells wide), like the road around a Clash village.
-	var path_color := Color(0.62, 0.57, 0.46)
 	var half_border: float = float(BOARD_SIZE) * 0.5 + float(BORDER_CELLS)
 	var path_width: float = 4.0
 	var outer: float = half_border + path_width
+	var path_color := Color(0.52, 0.48, 0.40)
 	_add_flat(Vector3(22.0, 0.0, 22.0 - half_border - path_width * 0.5), Vector2(outer * 2.0, path_width), path_color, 0.03, "PathNorth")
 	_add_flat(Vector3(22.0, 0.0, 22.0 + half_border + path_width * 0.5), Vector2(outer * 2.0, path_width), path_color, 0.03, "PathSouth")
 	_add_flat(Vector3(22.0 - half_border - path_width * 0.5, 0.0, 22.0), Vector2(path_width, half_border * 2.0), path_color, 0.03, "PathWest")
 	_add_flat(Vector3(22.0 + half_border + path_width * 0.5, 0.0, 22.0), Vector2(path_width, half_border * 2.0), path_color, 0.03, "PathEast")
+	_add_flat(FIELD_CENTER, Vector2(half_border * 2.0, half_border * 2.0), Color(0.31, 0.39, 0.29), 0.06, "BorderGrass")
 
-	# Darker grass border (3 cells): not buildable, obstacles will live here later.
-	_add_flat(FIELD_CENTER, Vector2(half_border * 2.0, half_border * 2.0), Color(0.24, 0.40, 0.24), 0.06, "BorderGrass")
+func _make_ground_texture() -> Texture2D:
+	var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19371
+	for y in range(256):
+		for x in range(256):
+			var n := rng.randf_range(-0.075, 0.075)
+			var soil := rng.randf()
+			var base: Color
+			if soil > 0.91:
+				base = Color(0.48, 0.40, 0.30)
+			elif soil > 0.70:
+				base = Color(0.53, 0.52, 0.39)
+			else:
+				base = Color(0.43, 0.49, 0.36)
+			image.set_pixel(x, y, Color(clampf(base.r + n, 0.0, 1.0), clampf(base.g + n, 0.0, 1.0), clampf(base.b + n, 0.0, 1.0), 1.0))
+	return ImageTexture.create_from_image(image)
 
 func _build_grid() -> void:
 	var grid_root := Node3D.new()
@@ -464,10 +490,11 @@ func _build_grid() -> void:
 func _cell_color(x: int, z: int) -> Color:
 	var cell := Vector2i(x, z)
 	if occupied_cells.has(cell):
-		return Color(0.76, 0.61, 0.30)
+		return Color(0.69, 0.55, 0.34)
+	# Keep the same grid and occupancy rules; only soften the visual tile palette.
 	if (x + z) % 2 == 0:
-		return Color(0.50, 0.68, 0.42)
-	return Color(0.44, 0.61, 0.37)
+		return Color(0.48, 0.55, 0.39)
+	return Color(0.43, 0.50, 0.36)
 
 func _refresh_grid_cell_colors() -> void:
 	if grid_tiles_multimesh == null:
@@ -497,119 +524,153 @@ func _add_multimesh(mm: MultiMesh, node_name: String, material: Material) -> voi
 func _inside_lake(x: float, z: float, lakes: Array[Vector3]) -> bool:
 	for lake in lakes:
 		var lake_data: Vector3 = lake
-		var dx: float = x - lake_data.x
-		var dz: float = z - lake_data.z
-		var reach: float = lake_data.y + 1.5
+		var dx: float = (x - lake_data.x) * 0.88
+		var dz: float = (z - lake_data.z) * 1.12
+		var reach: float = lake_data.y + 2.0
 		if dx * dx + dz * dz < reach * reach:
 			return true
 	return false
 
 func _build_scenery() -> void:
-	# Everything here sits outside the field, border and path, so the world
-	# never looks empty. Lakes: x, radius (stored in y), z.
+	# Hand-placed water features and procedural woodland beyond the playable village.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
-
 	var lakes: Array[Vector3] = [
 		Vector3(-30.0, 7.0, 8.0),
 		Vector3(72.0, 8.0, 40.0),
 		Vector3(32.0, 6.0, -36.0),
 		Vector3(8.0, 5.5, 78.0)
 	]
-	var water_material := _mat(Color(0.20, 0.52, 0.66), 0.25)
+	var shore_material := _mat(Color(0.55, 0.49, 0.37), 1.0)
+	var water_material := _mat(Color(0.20, 0.43, 0.49), 0.18)
 	for lake in lakes:
-		var lake_data: Vector3 = lake
-		var pond := MeshInstance3D.new()
-		var pond_mesh := CylinderMesh.new()
-		pond_mesh.top_radius = lake_data.y
-		pond_mesh.bottom_radius = lake_data.y
-		pond_mesh.height = 0.08
-		pond_mesh.radial_segments = 24
-		pond.mesh = pond_mesh
-		pond.position = Vector3(lake_data.x, 0.05, lake_data.z)
-		pond.material_override = water_material
-		pond.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(pond)
+		var shore := MeshInstance3D.new()
+		var shore_mesh := SphereMesh.new()
+		shore_mesh.radius = 1.0
+		shore_mesh.height = 0.20
+		shore_mesh.radial_segments = 24
+		shore_mesh.rings = 6
+		shore.mesh = shore_mesh
+		shore.scale = Vector3(lake.y + 1.4, 1.0, lake.y + 1.9)
+		shore.position = Vector3(lake.x, 0.08, lake.z)
+		shore.material_override = shore_material
+		shore.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shore)
+		var water := MeshInstance3D.new()
+		var water_mesh := SphereMesh.new()
+		water_mesh.radius = 1.0
+		water_mesh.height = 0.12
+		water_mesh.radial_segments = 24
+		water_mesh.rings = 6
+		water.mesh = water_mesh
+		water.scale = Vector3(lake.y, 1.0, lake.y * 1.25)
+		water.position = Vector3(lake.x, 0.13, lake.z)
+		water.material_override = water_material
+		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(water)
 
-	# Trees: pine-like cones on small trunks, drawn in two MultiMeshes (fast on phones).
+	# Broadleaf trees: clustered crowns with varied silhouettes and muted seasonal greens.
 	var tree_data: Array[Vector4] = []
-	for i in range(2800):
+	for i in range(1900):
+		var x: float = rng.randf_range(-54.0, 98.0)
+		var z: float = rng.randf_range(-54.0, 98.0)
+		var dx: float = absf(x - FIELD_CENTER.x)
+		var dz: float = absf(z - FIELD_CENTER.z)
+		if dx + dz > 76.0 or (dx < 34.0 and dz < 34.0):
+			continue
+		if _inside_lake(x, z, lakes):
+			continue
+		tree_data.append(Vector4(x, z, rng.randf_range(0.75, 1.45), rng.randf()))
+
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.0
+	crown_mesh.height = 1.65
+	crown_mesh.radial_segments = 9
+	crown_mesh.rings = 5
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.10
+	trunk_mesh.bottom_radius = 0.17
+	trunk_mesh.height = 1.0
+	trunk_mesh.radial_segments = 6
+	var crowns := _new_multimesh(crown_mesh, tree_data.size() * 3)
+	var trunks := _new_multimesh(trunk_mesh, tree_data.size())
+	var leaf_palette: Array[Color] = [
+		Color(0.25, 0.38, 0.25), Color(0.34, 0.43, 0.27),
+		Color(0.43, 0.46, 0.29), Color(0.27, 0.42, 0.35),
+		Color(0.48, 0.43, 0.28)
+	]
+	for i in range(tree_data.size()):
+		var d: Vector4 = tree_data[i]
+		var scale_value: float = d.z
+		var tint: Color = leaf_palette[int(d.w * float(leaf_palette.size())) % leaf_palette.size()]
+		var trunk_basis := Basis.from_scale(Vector3(scale_value * 0.72, scale_value, scale_value * 0.72))
+		trunks.set_instance_transform(i, Transform3D(trunk_basis, Vector3(d.x, 0.50 * scale_value, d.y)))
+		trunks.set_instance_color(i, Color(0.34, 0.25, 0.17))
+		for j in range(3):
+			var angle: float = float(j) * TAU / 3.0
+			var offset := Vector3(cos(angle) * 0.43, 1.20 + float(j % 2) * 0.22, sin(angle) * 0.43) * scale_value
+			var crown_basis := Basis.from_scale(Vector3(scale_value * 0.72, scale_value * 0.68, scale_value * 0.72))
+			crowns.set_instance_transform(i * 3 + j, Transform3D(crown_basis, Vector3(d.x, 0.0, d.y) + offset))
+			var shade: float = 0.90 + float(j) * 0.055
+			crowns.set_instance_color(i * 3 + j, Color(tint.r * shade, tint.g * shade, tint.b * shade))
+	var foliage_material := StandardMaterial3D.new()
+	foliage_material.vertex_color_use_as_albedo = true
+	foliage_material.roughness = 1.0
+	_add_multimesh(crowns, "BroadleafCanopies", foliage_material)
+	_add_multimesh(trunks, "TreeTrunks", foliage_material)
+
+	# Low shrubs and scattered stones break up the empty spaces between trees.
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 1.0
+	shrub_mesh.height = 0.75
+	shrub_mesh.radial_segments = 8
+	shrub_mesh.rings = 4
+	var shrub_count := 420
+	var shrubs := _new_multimesh(shrub_mesh, shrub_count)
+	var rocks := _new_multimesh(shrub_mesh, 180)
+	for i in range(shrub_count):
 		var x: float = rng.randf_range(-52.0, 96.0)
 		var z: float = rng.randf_range(-52.0, 96.0)
 		var dx: float = absf(x - FIELD_CENTER.x)
 		var dz: float = absf(z - FIELD_CENTER.z)
-		if dx + dz > 72.0:
+		if dx + dz < 42.0 or _inside_lake(x, z, lakes):
+			shrubs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0)))
 			continue
-		if dx < 31.0 and dz < 31.0:
-			continue
-		if _inside_lake(x, z, lakes):
-			continue
-		tree_data.append(Vector4(x, z, rng.randf_range(0.8, 1.7), rng.randf()))
+		var size_value: float = rng.randf_range(0.35, 0.75)
+		shrubs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size_value, size_value * 0.65, size_value)), Vector3(x, 0.28, z)))
+		shrubs.set_instance_color(i, leaf_palette[rng.randi_range(0, leaf_palette.size() - 1)])
+	for i in range(180):
+		var x: float = rng.randf_range(-52.0, 96.0)
+		var z: float = rng.randf_range(-52.0, 96.0)
+		var size_value: float = rng.randf_range(0.35, 1.0)
+		rocks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size_value, size_value * 0.55, size_value * 0.8)), Vector3(x, 0.20, z)))
+		rocks.set_instance_color(i, Color(0.43, 0.42, 0.38) * rng.randf_range(0.82, 1.12))
+	var rock_material := StandardMaterial3D.new()
+	rock_material.vertex_color_use_as_albedo = true
+	rock_material.roughness = 1.0
+	_add_multimesh(shrubs, "WoodlandShrubs", foliage_material)
+	_add_multimesh(rocks, "ScatteredStones", rock_material)
 
-	var crown_mesh := CylinderMesh.new()
-	crown_mesh.top_radius = 0.0
-	crown_mesh.bottom_radius = 0.95
-	crown_mesh.height = 2.4
-	crown_mesh.radial_segments = 7
-	crown_mesh.rings = 1
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.12
-	trunk_mesh.bottom_radius = 0.16
-	trunk_mesh.height = 0.8
-	trunk_mesh.radial_segments = 5
-	trunk_mesh.rings = 1
-
-	var crowns := _new_multimesh(crown_mesh, tree_data.size())
-	var trunks := _new_multimesh(trunk_mesh, tree_data.size())
-	for i in range(tree_data.size()):
-		var d: Vector4 = tree_data[i]
-		var s: float = d.z
-		var scale_basis := Basis.from_scale(Vector3(s, s, s))
-		crowns.set_instance_transform(i, Transform3D(scale_basis, Vector3(d.x, 1.8 * s, d.y)))
-		crowns.set_instance_color(i, Color(0.14 + 0.10 * d.w, 0.33 + 0.15 * d.w, 0.18 + 0.08 * d.w))
-		trunks.set_instance_transform(i, Transform3D(scale_basis, Vector3(d.x, 0.4 * s, d.y)))
-		trunks.set_instance_color(i, Color(0.36, 0.25, 0.16))
-	var vertex_color_material := StandardMaterial3D.new()
-	vertex_color_material.vertex_color_use_as_albedo = true
-	vertex_color_material.roughness = 1.0
-	_add_multimesh(crowns, "ForestCrowns", vertex_color_material)
-	_add_multimesh(trunks, "ForestTrunks", vertex_color_material)
-
-	# Hills in the distance: flattened spheres, half buried in the ground.
-	var hill_data: Array[Vector4] = []
-	var attempts: int = 0
-	while hill_data.size() < 26 and attempts < 600:
-		attempts += 1
-		var hx: float = rng.randf_range(-48.0, 92.0)
-		var hz: float = rng.randf_range(-48.0, 92.0)
-		var hdx: float = absf(hx - FIELD_CENTER.x)
-		var hdz: float = absf(hz - FIELD_CENTER.z)
-		if hdx + hdz > 74.0:
-			continue
-		if hdx < 40.0 and hdz < 40.0:
-			continue
-		if _inside_lake(hx, hz, lakes):
-			continue
-		hill_data.append(Vector4(hx, hz, rng.randf_range(5.0, 11.0), rng.randf()))
-
+	# Distant low ridges create a natural horizon rather than a ring of identical mounds.
 	var hill_mesh := SphereMesh.new()
 	hill_mesh.radius = 1.0
 	hill_mesh.height = 2.0
-	hill_mesh.radial_segments = 14
-	hill_mesh.rings = 7
-	var hills := _new_multimesh(hill_mesh, hill_data.size())
-	for i in range(hill_data.size()):
-		var h: Vector4 = hill_data[i]
-		var r: float = h.z
-		var hill_basis := Basis.from_scale(Vector3(r, r * 0.42, r))
-		hills.set_instance_transform(i, Transform3D(hill_basis, Vector3(h.x, 0.0, h.y)))
-		if h.w > 0.78:
-			hills.set_instance_color(i, Color(0.50, 0.50, 0.46))
-		else:
-			hills.set_instance_color(i, Color(0.26 + 0.10 * h.w, 0.42 + 0.12 * h.w, 0.24 + 0.06 * h.w))
-	_add_multimesh(hills, "Hills", vertex_color_material)
-
-# ---------- Building visuals (simple procedural models, replaced by final art later) ----------
+	hill_mesh.radial_segments = 12
+	hill_mesh.rings = 6
+	var hills := _new_multimesh(hill_mesh, 30)
+	for i in range(30):
+		var angle: float = TAU * float(i) / 30.0 + rng.randf_range(-0.10, 0.10)
+		var distance: float = rng.randf_range(61.0, 79.0)
+		var radius: float = rng.randf_range(5.0, 10.0)
+		var x: float = FIELD_CENTER.x + cos(angle) * distance
+		var z: float = FIELD_CENTER.z + sin(angle) * distance
+		var hill_basis := Basis.from_scale(Vector3(radius * 1.8, radius * 0.55, radius))
+		hills.set_instance_transform(i, Transform3D(hill_basis, Vector3(x, 0.0, z)))
+		hills.set_instance_color(i, Color(0.34, 0.39, 0.31) * rng.randf_range(0.9, 1.08))
+	var hill_material := StandardMaterial3D.new()
+	hill_material.vertex_color_use_as_albedo = true
+	hill_material.roughness = 1.0
+	_add_multimesh(hills, "DistantRidges", hill_material)
 
 func _create_building_visual(building_type: String) -> Node3D:
 	match building_type:
