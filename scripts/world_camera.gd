@@ -109,7 +109,7 @@ func _handle_screen_drag(event: InputEventScreenDrag) -> void:
 		var new_distance: float = points[0].distance_to(points[1])
 		if previous_pinch_distance > 1.0 and new_distance > 1.0:
 			var zoom_factor := previous_pinch_distance / new_distance
-			_set_zoom_anchored(current_ortho_size * zoom_factor, new_midpoint, anchor_before)
+			_set_zoom_anchored(desired_ortho_size * zoom_factor, new_midpoint, anchor_before)
 		previous_pinch_distance = new_distance
 		previous_pinch_midpoint = new_midpoint
 	else:
@@ -128,7 +128,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 
 func _zoom_at_screen_point(factor: float, screen_point: Vector2) -> void:
 	var anchor: Variant = _screen_to_ground(screen_point)
-	_set_zoom_anchored(current_ortho_size * factor, screen_point, anchor)
+	_set_zoom_anchored(desired_ortho_size * factor, screen_point, anchor)
 
 func _set_zoom_anchored(new_size: float, screen_point: Vector2, anchor: Variant) -> void:
 	if anchor == null:
