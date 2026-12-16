@@ -8,7 +8,19 @@ const SCENERY_MARGIN: float = 14.0
 const FIELD_CENTER := Vector3(22.0, 0.0, 22.0)
 const CameraRig = preload("res://scripts/world_camera.gd")
 const Stage1Systems = preload("res://scripts/stage1_systems.gd")
-const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.webp")
+const AtlasData01 = preload("res://assets/ui/atlas_data_01.gd")
+const AtlasData02 = preload("res://assets/ui/atlas_data_02.gd")
+const AtlasData03 = preload("res://assets/ui/atlas_data_03.gd")
+const AtlasData04 = preload("res://assets/ui/atlas_data_04.gd")
+const AtlasData05 = preload("res://assets/ui/atlas_data_05.gd")
+const AtlasData06 = preload("res://assets/ui/atlas_data_06.gd")
+const AtlasData07 = preload("res://assets/ui/atlas_data_07.gd")
+const AtlasData08 = preload("res://assets/ui/atlas_data_08.gd")
+const AtlasData09 = preload("res://assets/ui/atlas_data_09.gd")
+const AtlasData10 = preload("res://assets/ui/atlas_data_10.gd")
+const AtlasData11 = preload("res://assets/ui/atlas_data_11.gd")
+const AtlasData12 = preload("res://assets/ui/atlas_data_12.gd")
+var building_atlas_texture: Texture2D
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
 # Values verified against public Clash references are cited in README.
@@ -136,6 +148,7 @@ var grid_tiles_multimesh: MultiMesh
 var stage1_systems: Variant = null
 
 func _ready() -> void:
+	_load_building_atlas()
 	_build_environment()
 	_build_landscape()
 	_build_grid()
@@ -149,6 +162,17 @@ func _ready() -> void:
 	add_child(stage1_systems)
 	stage1_systems.initialize(self)
 
+
+func _load_building_atlas() -> void:
+	var encoded := AtlasData01.DATA + AtlasData02.DATA + AtlasData03.DATA + AtlasData04.DATA
+	encoded += AtlasData05.DATA + AtlasData06.DATA + AtlasData07.DATA + AtlasData08.DATA
+	encoded += AtlasData09.DATA + AtlasData10.DATA + AtlasData11.DATA + AtlasData12.DATA
+	var image := Image.new()
+	var error: Error = image.load_webp_from_buffer(Marshalls.base64_to_raw(encoded))
+	if error != OK:
+		push_error("DejAra: building atlas could not be decoded (%s)." % error_string(error))
+		return
+	building_atlas_texture = ImageTexture.create_from_image(image)
 
 # ---------- World setup: environment, 50x50 ground and build grid ----------
 
@@ -798,9 +822,11 @@ func _make_building_atlas_sprite(building_type: String) -> Node3D:
 		"Cannon": atlas_cell = Vector2i(2, 2)
 		_:
 			return null
-	var cell_size := float(BuildingAtlas.get_width()) / 3.0
+	if building_atlas_texture == null:
+		return null
+	var cell_size := float(building_atlas_texture.get_width()) / 3.0
 	var frame := AtlasTexture.new()
-	frame.atlas = BuildingAtlas
+	frame.atlas = building_atlas_texture
 	frame.region = Rect2(float(atlas_cell.x) * cell_size, float(atlas_cell.y) * cell_size, cell_size, cell_size)
 	var root := Node3D.new()
 	root.name = "%s_Illustrated" % building_type
