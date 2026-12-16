@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, stage1-playable-village]
   workflow_dispatch:
 
 permissions:
@@ -44,12 +44,12 @@ jobs:
           EOF
 
       - name: Import project
-        run: godot --headless --import || true
+        run: godot --headless --path . --editor --import
 
       - name: Export APK
         run: |
           mkdir -p build
-          godot --headless --export-debug "Android" build/dejara.apk
+          godot --headless --path . --export-debug "Android" build/dejara.apk
           ls -la build
 
       - name: Upload APK as artifact

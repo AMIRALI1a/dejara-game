@@ -7,6 +7,7 @@ const BORDER_CELLS: int = 3
 const SCENERY_MARGIN: float = 14.0
 const FIELD_CENTER := Vector3(22.0, 0.0, 22.0)
 const CameraRig = preload("res://scripts/world_camera.gd")
+const Stage1Systems = preload("res://scripts/stage1_systems.gd")
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
 # Values verified against public Clash references are cited in README.
@@ -37,12 +38,12 @@ const BUILDING_NAMES = {
 	"ElixirStorage": "خمره اکسیر",
 	"Barracks": "پادگان",
 	"ArmyCamp": "اردوگاه",
-	"Cannon": "برج توپ",
+	"Cannon": "توپ سنگ‌انداز",
 	"BuilderHut": "کارگاه استادکار"
 }
 
 # How many of each building the player may have at each Citadel level.
-# Level 1 follows Clash of Clans Town Hall 1 (2 Builder huts follow the design doc).
+# Level 1 follows the Town Hall 1 core roster; later unlocks remain locked.
 const TOWN_HALL_LIMITS = {
 	1: {
 		"GoldMine": 1,
@@ -51,12 +52,12 @@ const TOWN_HALL_LIMITS = {
 		"ElixirStorage": 1,
 		"Barracks": 1,
 		"ArmyCamp": 1,
-		"Cannon": 2,
-		"BuilderHut": 2
+		"Cannon": 1,
+		"BuilderHut": 1
 	}
 }
 
-# The village a new player starts with (Citadel level 1). Cannons are built by the player.
+# The village a new player starts with (Citadel level 1), including its first defensive cannon.
 const START_VILLAGE = [
 	["Citadel", Vector2i(20, 20)],
 	["GoldMine", Vector2i(13, 18)],
@@ -66,7 +67,7 @@ const START_VILLAGE = [
 	["Barracks", Vector2i(20, 28)],
 	["ArmyCamp", Vector2i(20, 13)],
 	["BuilderHut", Vector2i(10, 22)],
-	["BuilderHut", Vector2i(32, 22)]
+	["Cannon", Vector2i(16, 32)]
 ]
 
 # Approximate model heights, used so a tap on the roof of a tall building still picks it.
@@ -78,7 +79,8 @@ const BUILDING_HEIGHTS = {
 	"ElixirStorage": 2.2,
 	"Barracks": 2.8,
 	"ArmyCamp": 1.4,
-	"BuilderHut": 1.3
+	"BuilderHut": 1.3,
+	"Cannon": 2.8
 }
 
 var citadel_level: int = 1
@@ -130,6 +132,7 @@ var occupied_cells: Dictionary = {}
 var placed_buildings: Array[Dictionary] = []
 var building_serial: int = 0
 var grid_tiles_multimesh: MultiMesh
+var stage1_systems: Variant = null
 
 func _ready() -> void:
 	_build_environment()
@@ -140,7 +143,10 @@ func _ready() -> void:
 	_place_starting_village()
 	_spawn_start_obstacles()
 	_build_camera()
-	_build_hud()
+	stage1_systems = Stage1Systems.new()
+	stage1_systems.name = "Stage1Systems"
+	add_child(stage1_systems)
+	stage1_systems.initialize(self)
 
 
 # ---------- World setup: environment, 50x50 ground and build grid ----------
@@ -286,14 +292,24 @@ func _can_place_ignoring(building_type: String, origin: Vector2i, ignore_id: Str
 			var cell := Vector2i(x, z)
 			if x < 0 or z < 0 or x >= BOARD_SIZE or z >= BOARD_SIZE:
 				return false
-			if obstacle_cells.has(cell):
+			if _cell_near_obstacle(cell):
 				return false
 			if occupied_cells.has(cell):
 				if String(occupied_cells[cell]) != ignore_id:
 					return false
 	return true
 
+func _cell_near_obstacle(cell: Vector2i) -> bool:
+	for z in range(cell.y - 1, cell.y + 2):
+		for x in range(cell.x - 1, cell.x + 2):
+			if obstacle_cells.has(Vector2i(x, z)):
+				return true
+	return false
+
 func try_place_building(building_type: String, origin: Vector2i) -> bool:
+	var limit: int = get_building_limit(building_type)
+	if limit <= 0 or count_buildings(building_type) >= limit:
+		return false
 	return _reserve_building(building_type, origin)
 
 func get_building_at_cell(cell: Vector2i) -> String:
@@ -403,9 +419,11 @@ func _select(building_id: String) -> void:
 	var origin: Vector2i = data["origin"]
 	var footprint: Vector2i = data["footprint"]
 	_set_marker(origin, footprint, Color(1.0, 0.9, 0.3, 0.45))
+	var name_text: String = String(BUILDING_NAMES.get(String(data["type"]), String(data["type"])))
 	if hud_selected != null:
-		var name_text: String = String(BUILDING_NAMES.get(String(data["type"]), String(data["type"])))
 		hud_selected.text = "%s  •  %d × %d" % [name_text, footprint.x, footprint.y]
+	if stage1_systems != null:
+		stage1_systems.on_building_selected(String(data["type"]), name_text, footprint)
 
 func _clear_selection() -> void:
 	selected_id = ""
@@ -618,8 +636,11 @@ func _select_obstacle(obstacle_id: String) -> void:
 	var footprint: Vector2i = data["footprint"]
 	_set_marker(origin, footprint, Color(1.0, 0.9, 0.3, 0.45))
 	var info: Dictionary = OBSTACLE_TYPES[String(data["type"])]
+	var obstacle_text: String = "%s  •  %d × %d  •  پاک‌سازی: %d %s" % [String(info["name"]), footprint.x, footprint.y, int(info["cost"]), String(info["currency"])]
 	if hud_selected != null:
-		hud_selected.text = "%s  •  %d × %d  •  پاک‌سازی: %d %s" % [String(info["name"]), footprint.x, footprint.y, int(info["cost"]), String(info["currency"])]
+		hud_selected.text = obstacle_text
+	if stage1_systems != null:
+		stage1_systems.on_obstacle_selected(obstacle_text)
 
 # Finds what is under a screen point (a building or an obstacle). The view ray is checked
 # from high to low, so the roof of a tall thing is hit before the ground behind it.
@@ -746,6 +767,8 @@ func _create_building_visual(building_type: String) -> Node3D:
 			return _make_barracks()
 		"ArmyCamp":
 			return _make_army_camp()
+		"Cannon":
+			return _make_cannon()
 		"BuilderHut":
 			return _make_builder_workshop()
 	return _make_generic_block(building_type)
@@ -884,6 +907,18 @@ func _make_army_camp() -> Node3D:
 		_add_cylinder(root, 0.04, 0.85, 1.2, Vector3(tent_position.x, 0.72, tent_position.z), _mat(tent_color), 8)
 	_add_cylinder(root, 0.26, 0.3, 0.12, Vector3(0.0, 0.18, 0.0), dark, 10)
 	_add_sphere(root, 0.2, 0.4, Vector3(0.0, 0.38, 0.0), fire)
+	return root
+
+func _make_cannon() -> Node3D:
+	var root := Node3D.new()
+	var stone := _mat(Color(0.52, 0.49, 0.42))
+	var metal := _mat(Color(0.23, 0.25, 0.27))
+	var bronze := _mat(Color(0.68, 0.48, 0.25))
+	_add_cylinder(root, 1.05, 1.15, 0.32, Vector3(0.0, 0.16, 0.0), stone, 16)
+	_add_cylinder(root, 0.68, 0.82, 0.55, Vector3(0.0, 0.58, 0.0), bronze, 14)
+	_add_box(root, Vector3(0.32, 0.38, 1.5), Vector3(0.0, 1.05, -0.12), metal)
+	_add_cylinder(root, 0.18, 0.24, 1.5, Vector3(0.0, 1.62, -0.68), metal, 12)
+	_add_sphere(root, 0.23, 0.25, Vector3(0.0, 2.25, -1.36), bronze)
 	return root
 
 func _make_builder_workshop() -> Node3D:
