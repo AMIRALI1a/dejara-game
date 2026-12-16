@@ -56,6 +56,7 @@ func _ready() -> void:
 	camera.name = "StrategyCamera3D"
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.current = true
 	camera.near = 1.0
 	camera.far = 400.0
 	add_child(camera)
