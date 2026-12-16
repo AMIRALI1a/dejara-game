@@ -97,3 +97,14 @@ The GitHub Actions workflow exports a debug APK for arm64 Android. The APK must 
 - The stone path and scenic props are outside the 50 × 50 field; no scenic prop is placed on the road.
 - Dynamic shadows are disabled for the prototype.
 - Obstacle tapping displays its Persian name, footprint, and future removal cost; removal itself is intentionally not implemented in this stage.
+
+
+## Stage 2: contextual HUD and guided first-session tutorial
+- The village HUD is arranged into fixed screen zones for player profile, stacked resources, side utilities, battle entry and build entry; the central area remains available for the village.
+- Selecting a building opens a contextual panel. The panel only exposes actions supported by the current Citadel 1 implementation: resource collection for the Gold Mine and Elixir Collector, and Arvan Warrior training for the Barracks.
+- No upgrade button is shown for the Citadel 1 Barracks or other buildings because building upgrades are not implemented in this stage. Locked or unimplemented features are described honestly rather than presented as working controls.
+- Selecting empty ground hides the contextual panel. Selecting an obstacle shows its information and states that obstacle removal is not yet available.
+- The army window currently reports the troop composition and Army Camp capacity. A full card-based training queue is not yet implemented.
+- The tutorial now guides the player in order: select Gold Mine → collect Gold → select Elixir Collector → collect Elixir → select Barracks → train an Arvan Warrior → open the Dīv campaign → select level 1 → deploy a Warrior → finish the battle. A directional arrow points to the current world object or UI control.
+- Tutorial progress uses version 2. Existing local saves from the previous tutorial sequence restart the tutorial at its welcome step while preserving the player's village resources, army and campaign progress.
+- The tutorial teaches the actual prototype mechanics; it does not ask the player to upgrade or construct systems that do not yet exist.
