@@ -494,14 +494,6 @@ func _close_army() -> void:
 	army_panel.visible = false
 
 
-func _make_button(caption: String, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(0.0, 34.0)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(callback)
-	return button
-
 func _set_resource_row(key: String, amount: int, pending: int, capacity: int) -> void:
 	if resource_amount_labels.has(key):
 		var suffix := "  +" + _format_resource_amount(pending) if pending > 0 else ""
