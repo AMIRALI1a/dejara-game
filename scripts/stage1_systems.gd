@@ -103,10 +103,10 @@ func _build_hud() -> void:
 
 
 	var battle_menu := _panel(hud, "BattleEntry", Vector2(0.015, 0.80), Vector2(0.15, 0.985))
-	var battle_box := VBoxContainer.new()
-	battle_menu.add_child(battle_box)
+	var battle_entry_box := VBoxContainer.new()
+	battle_menu.add_child(battle_entry_box)
 	campaign_button = _make_button("نبرد", Callable(self, "_open_campaign"))
-	battle_box.add_child(campaign_button)
+	battle_entry_box.add_child(campaign_button)
 
 
 	main_actions_panel = _panel(hud, "ContextActions", Vector2(0.25, 0.79), Vector2(0.75, 0.985))
@@ -184,15 +184,15 @@ func _build_hud() -> void:
 	army_box.add_child(_make_button("بازگشت", Callable(self, "_close_army")))
 
 	battle_panel = _panel(hud, "BattleControls", Vector2(0.25, 0.77), Vector2(0.75, 0.985))
-	var battle_box := VBoxContainer.new()
-	battle_panel.add_child(battle_box)
+	var battle_controls_box := VBoxContainer.new()
+	battle_panel.add_child(battle_controls_box)
 	battle_label = Label.new()
 	battle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	battle_box.add_child(battle_label)
+	battle_controls_box.add_child(battle_label)
 	deploy_button = _make_button("استقرار رزم‌آور", Callable(self, "_on_deploy_pressed"))
 	finish_button = _make_button("پایان نبرد", Callable(self, "_on_finish_pressed"))
-	battle_box.add_child(deploy_button)
-	battle_box.add_child(finish_button)
+	battle_controls_box.add_child(deploy_button)
+	battle_controls_box.add_child(finish_button)
 
 	campaign_panel.visible = false
 	army_panel.visible = false
