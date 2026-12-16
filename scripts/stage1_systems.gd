@@ -131,6 +131,11 @@ func _build_hud() -> void:
 	contextual_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contextual_info.add_theme_font_size_override("font_size", 10)
 	bottom_box.add_child(contextual_info)
+	message_label = Label.new()
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message_label.add_theme_font_size_override("font_size", 10)
+	bottom_box.add_child(message_label)
 	action_panel = HBoxContainer.new()
 	action_panel.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom_box.add_child(action_panel)
@@ -203,7 +208,7 @@ func _build_hud() -> void:
 	tutorial_panel.visible = true
 	_update_tutorial()
 
-func _panel(parent: Control, panel_name: String, top_left: Vector2, bottom_right: Vector2) -> PanelContainer:
+func _panel(parent: Node, panel_name: String, top_left: Vector2, bottom_right: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = panel_name
 	panel.anchor_left = top_left.x
