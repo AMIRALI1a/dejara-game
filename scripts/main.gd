@@ -8,7 +8,7 @@ const SCENERY_MARGIN: float = 14.0
 const FIELD_CENTER := Vector3(22.0, 0.0, 22.0)
 const CameraRig = preload("res://scripts/world_camera.gd")
 const Stage1Systems = preload("res://scripts/stage1_systems.gd")
-const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.webp")
+const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.svg")
 var building_atlas_texture: Texture2D
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
@@ -815,8 +815,8 @@ func _make_building_atlas_sprite(building_type: String) -> Node3D:
 	var sprite := Sprite3D.new()
 	sprite.name = "HighQualityBuildingArt"
 	sprite.texture = frame
-	sprite.pixel_size = 0.0417
-	sprite.position = Vector3(0.0, cell_size * 0.02085, 0.0)
+	sprite.pixel_size = 0.0133
+	sprite.position = Vector3(0.0, cell_size * 0.00665, 0.0)
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.alpha_scissor_threshold = 0.08
