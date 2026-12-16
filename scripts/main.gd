@@ -8,6 +8,7 @@ const SCENERY_MARGIN: float = 14.0
 const FIELD_CENTER := Vector3(22.0, 0.0, 22.0)
 const CameraRig = preload("res://scripts/world_camera.gd")
 const Stage1Systems = preload("res://scripts/stage1_systems.gd")
+const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.webp")
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
 # Values verified against public Clash references are cited in README.
@@ -754,6 +755,9 @@ func _create_obstacle_visual(type_key: String, variant: float) -> Node3D:
 # ---------- Building visuals (simple procedural models, replaced by final art later) ----------
 
 func _create_building_visual(building_type: String) -> Node3D:
+	var illustrated := _make_building_atlas_sprite(building_type)
+	if illustrated != null:
+		return illustrated
 	match building_type:
 		"Citadel":
 			return _make_citadel()
@@ -774,6 +778,40 @@ func _create_building_visual(building_type: String) -> Node3D:
 		"BuilderHut":
 			return _make_builder_workshop()
 	return _make_generic_block(building_type)
+
+func _make_building_atlas_sprite(building_type: String) -> Node3D:
+	var atlas_cell: Vector2i = Vector2i(-1, -1)
+	match building_type:
+		"Citadel": atlas_cell = Vector2i(0, 0)
+		"GoldMine": atlas_cell = Vector2i(1, 0)
+		"ElixirCollector": atlas_cell = Vector2i(2, 0)
+		"GoldStorage": atlas_cell = Vector2i(0, 1)
+		"ElixirStorage": atlas_cell = Vector2i(1, 1)
+		"Barracks": atlas_cell = Vector2i(2, 1)
+		"ArmyCamp": atlas_cell = Vector2i(0, 2)
+		"BuilderHut": atlas_cell = Vector2i(1, 2)
+		"Cannon": atlas_cell = Vector2i(2, 2)
+		_:
+			return null
+	var cell_size := float(BuildingAtlas.get_width()) / 3.0
+	var frame := AtlasTexture.new()
+	frame.atlas = BuildingAtlas
+	frame.region = Rect2(float(atlas_cell.x) * cell_size, float(atlas_cell.y) * cell_size, cell_size, cell_size)
+	var root := Node3D.new()
+	root.name = "%s_Illustrated" % building_type
+	var sprite := Sprite3D.new()
+	sprite.name = "HighQualityBuildingArt"
+	sprite.texture = frame
+	sprite.pixel_size = 0.023
+	sprite.position = Vector3(0.0, cell_size * 0.0115, 0.0)
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.alpha_scissor_threshold = 0.08
+	sprite.double_sided = true
+	sprite.shaded = true
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sprite)
+	return root
 
 func _make_generic_block(building_type: String) -> Node3D:
 	var root := Node3D.new()
