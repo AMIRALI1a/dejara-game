@@ -6,6 +6,9 @@ const SAVE_PATH := "user://dejara_save.cfg"
 var main_ref: Variant
 var raid: Variant
 var hud: CanvasLayer
+var hud_root: Control
+var splash_layer: CanvasLayer
+var splash_root: Control
 var resources_label: Label
 var selected_label: Label
 var message_label: Label
@@ -56,6 +59,7 @@ func initialize(main_node: Node3D) -> void:
 	_build_hud()
 	_refresh_hud()
 	_update_tutorial()
+	call_deferred("_play_splash_screen")
 
 func _process(delta: float) -> void:
 	_update_tutorial_arrow()
@@ -71,64 +75,106 @@ func _process(delta: float) -> void:
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.name = "Stage1HUD"
+	hud.layer = 20
 	add_child(hud)
 
-	# Compact, fixed HUD zones leave the village visible in the middle.
-	var profile := _panel(hud, "PlayerProfile", Vector2(0.015, 0.02), Vector2(0.25, 0.145))
-	var profile_box := VBoxContainer.new()
-	profile.add_child(profile_box)
+	# A full-rect Control is essential: anchors on children of CanvasLayer alone
+	# do not provide a screen-sized layout parent.
+	hud_root = Control.new()
+	hud_root.name = "HUDRoot"
+	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hud_root)
+
+	# Top-left player plate with DejAra artwork.
+	var profile := _panel(hud_root, "PlayerProfile", Vector2(0.015, 0.02), Vector2(0.285, 0.155))
+	var profile_row := HBoxContainer.new()
+	profile_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	profile.add_child(profile_row)
+	var avatar := TextureRect.new()
+	avatar.custom_minimum_size = Vector2(54.0, 54.0)
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://assets/ui/dejara_splash.webp"):
+		avatar.texture = load("res://assets/ui/dejara_splash.webp")
+	profile_row.add_child(avatar)
+	var profile_text := VBoxContainer.new()
+	profile_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	profile_row.add_child(profile_text)
 	var profile_title := Label.new()
-	profile_title.text = "دژآرا  |  بازیکن تازه‌وارد"
-	profile_title.add_theme_font_size_override("font_size", 14)
-	profile_box.add_child(profile_title)
+	profile_title.text = "دژآرا"
+	profile_title.add_theme_font_size_override("font_size", 16)
+	profile_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.58))
+	profile_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	profile_text.add_child(profile_title)
 	var level_label := Label.new()
 	level_label.text = "ارگ مرکزی  •  سطح ۱"
 	level_label.add_theme_font_size_override("font_size", 11)
-	profile_box.add_child(level_label)
+	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	profile_text.add_child(level_label)
 
-	var resources := _panel(hud, "ResourceStack", Vector2(0.72, 0.02), Vector2(0.985, 0.255))
+	# Four compact resource rows, stacked like the reference HUD.
+	var resources := _panel(hud_root, "ResourceStack", Vector2(0.705, 0.02), Vector2(0.985, 0.245))
 	var resource_box := VBoxContainer.new()
+	resource_box.add_theme_constant_override("separation", 3)
+	resource_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resources.add_child(resource_box)
 	resources_label = Label.new()
 	resources_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	resources_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	resources_label.add_theme_font_size_override("font_size", 12)
+	resources_label.add_theme_font_size_override("font_size", 13)
+	resources_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.77))
+	resources_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resource_box.add_child(resources_label)
 
-	var left_menu := _panel(hud, "SocialMenu", Vector2(0.015, 0.30), Vector2(0.15, 0.68))
+	# Left-side shortcuts: only real functions are shown.
+	var left_menu := _panel(hud_root, "SideMenu", Vector2(0.015, 0.30), Vector2(0.15, 0.59))
 	var left_box := VBoxContainer.new()
+	left_box.add_theme_constant_override("separation", 6)
+	left_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_menu.add_child(left_box)
-	left_box.add_child(_make_button("راهنما", Callable(self, "_show_tutorial")))
-	left_box.add_child(_make_button("ارتش", Callable(self, "_show_army")))
+	left_box.add_child(_make_button("☷\nراهنما", Callable(self, "_show_tutorial")))
+	left_box.add_child(_make_button("⚔\nارتش", Callable(self, "_show_army")))
 
-
-	var battle_menu := _panel(hud, "BattleEntry", Vector2(0.015, 0.80), Vector2(0.15, 0.985))
+	# Large battle entry at the lower-left, matching the reference composition.
+	var battle_menu := _panel(hud_root, "BattleEntry", Vector2(0.015, 0.79), Vector2(0.155, 0.985))
 	var battle_entry_box := VBoxContainer.new()
+	battle_entry_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_menu.add_child(battle_entry_box)
-	campaign_button = _make_button("نبرد", Callable(self, "_open_campaign"))
+	campaign_button = _make_button("⚔\nنبرد", Callable(self, "_open_campaign"))
+	campaign_button.custom_minimum_size = Vector2(0.0, 86.0)
 	battle_entry_box.add_child(campaign_button)
 
-
-	main_actions_panel = _panel(hud, "ContextActions", Vector2(0.25, 0.79), Vector2(0.75, 0.985))
+	# Context action tray appears only after a real building/obstacle selection.
+	main_actions_panel = _panel(hud_root, "ContextActions", Vector2(0.22, 0.79), Vector2(0.78, 0.985))
 	var bottom_box := VBoxContainer.new()
+	bottom_box.add_theme_constant_override("separation", 3)
+	bottom_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	main_actions_panel.add_child(bottom_box)
 	selected_label = Label.new()
-	selected_label.text = "برای انتخاب، یک ساختمان را لمس کن."
 	selected_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	selected_label.add_theme_font_size_override("font_size", 12)
+	selected_label.add_theme_font_size_override("font_size", 13)
+	selected_label.add_theme_color_override("font_color", Color(1.0, 0.87, 0.52))
+	selected_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_box.add_child(selected_label)
 	contextual_info = Label.new()
 	contextual_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	contextual_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	contextual_info.add_theme_font_size_override("font_size", 10)
+	contextual_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_box.add_child(contextual_info)
 	message_label = Label.new()
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message_label.add_theme_font_size_override("font_size", 10)
+	message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_box.add_child(message_label)
 	action_panel = HBoxContainer.new()
 	action_panel.alignment = BoxContainer.ALIGNMENT_CENTER
+	action_panel.add_theme_constant_override("separation", 8)
+	action_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_box.add_child(action_panel)
 	collect_button = _make_button("برداشت", Callable(self, "_on_collect_pressed"))
 	train_button = _make_button("آموزش", Callable(self, "_on_train_pressed"))
@@ -138,31 +184,38 @@ func _build_hud() -> void:
 	action_panel.add_child(train_button)
 	main_actions_panel.visible = false
 
-	tutorial_panel = _panel(hud, "TutorialGuide", Vector2(0.24, 0.025), Vector2(0.76, 0.18))
+	# Tutorial banner and a non-interactive pointer over the current target.
+	tutorial_panel = _panel(hud_root, "TutorialGuide", Vector2(0.27, 0.02), Vector2(0.73, 0.175))
 	var tutorial_box := VBoxContainer.new()
+	tutorial_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tutorial_panel.add_child(tutorial_box)
 	tutorial_label = Label.new()
 	tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_label.add_theme_font_size_override("font_size", 12)
+	tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tutorial_box.add_child(tutorial_label)
 	tutorial_button = _make_button("شروع آموزش", Callable(self, "_on_tutorial_button"))
 	tutorial_box.add_child(tutorial_button)
 	tutorial_arrow = Label.new()
 	tutorial_arrow.text = "⬇"
-	tutorial_arrow.add_theme_font_size_override("font_size", 38)
-	tutorial_arrow.add_theme_color_override("font_color", Color(1.0, 0.82, 0.18))
+	tutorial_arrow.add_theme_font_size_override("font_size", 42)
+	tutorial_arrow.add_theme_color_override("font_color", Color(1.0, 0.78, 0.16))
 	tutorial_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tutorial_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tutorial_arrow.z_index = 100
-	hud.add_child(tutorial_arrow)
+	hud_root.add_child(tutorial_arrow)
 	tutorial_arrow.visible = false
 
-	campaign_panel = _panel(hud, "CampaignWindow", Vector2(0.28, 0.20), Vector2(0.72, 0.78))
+	campaign_panel = _panel(hud_root, "CampaignWindow", Vector2(0.28, 0.20), Vector2(0.72, 0.78))
 	var campaign_box := VBoxContainer.new()
+	campaign_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	campaign_panel.add_child(campaign_box)
 	var campaign_title := Label.new()
 	campaign_title.text = "لشکرگاه دیوان"
 	campaign_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	campaign_title.add_theme_font_size_override("font_size", 18)
+	campaign_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	campaign_box.add_child(campaign_title)
 	for level in range(1, 4):
 		var button := _make_button("مرحله %d  |  %d ستاره" % [level, campaign_stars[level - 1]], Callable(self, "_on_level_pressed").bind(level))
@@ -170,24 +223,31 @@ func _build_hud() -> void:
 		campaign_box.add_child(button)
 	campaign_box.add_child(_make_button("بازگشت", Callable(self, "_close_campaign")))
 
-	army_panel = _panel(hud, "ArmyWindow", Vector2(0.12, 0.23), Vector2(0.88, 0.78))
+	army_panel = _panel(hud_root, "ArmyWindow", Vector2(0.12, 0.23), Vector2(0.88, 0.78))
 	var army_box := VBoxContainer.new()
+	army_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	army_panel.add_child(army_box)
 	var army_title := Label.new()
 	army_title.text = "سپاه اَروان"
 	army_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	army_title.add_theme_font_size_override("font_size", 18)
+	army_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	army_box.add_child(army_title)
 	army_label = Label.new()
 	army_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	army_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	army_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	army_box.add_child(army_label)
 	army_box.add_child(_make_button("بازگشت", Callable(self, "_close_army")))
 
-	battle_panel = _panel(hud, "BattleControls", Vector2(0.25, 0.77), Vector2(0.75, 0.985))
+	battle_panel = _panel(hud_root, "BattleControls", Vector2(0.22, 0.76), Vector2(0.78, 0.985))
 	var battle_controls_box := VBoxContainer.new()
+	battle_controls_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_panel.add_child(battle_controls_box)
 	battle_label = Label.new()
 	battle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	battle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	battle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_controls_box.add_child(battle_label)
 	deploy_button = _make_button("استقرار رزم‌آور", Callable(self, "_on_deploy_pressed"))
 	finish_button = _make_button("پایان نبرد", Callable(self, "_on_finish_pressed"))
@@ -200,7 +260,7 @@ func _build_hud() -> void:
 	tutorial_panel.visible = true
 	_update_tutorial()
 
-func _panel(parent: Node, panel_name: String, top_left: Vector2, bottom_right: Vector2) -> PanelContainer:
+func _panel(parent: Control, panel_name: String, top_left: Vector2, bottom_right: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = panel_name
 	panel.anchor_left = top_left.x
@@ -211,8 +271,142 @@ func _panel(parent: Node, panel_name: String, top_left: Vector2, bottom_right: V
 	panel.offset_top = 0.0
 	panel.offset_right = 0.0
 	panel.offset_bottom = 0.0
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.045, 0.075, 0.105, 0.92)
+	style.border_color = Color(0.77, 0.58, 0.28, 0.98)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.32)
+	style.shadow_size = 5
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 7.0
+	style.content_margin_bottom = 7.0
+	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	return panel
+
+func _make_button(caption: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(0.0, 42.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_color_override("font_color", Color(1.0, 0.94, 0.79))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.94))
+	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.86, 0.54))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.18, 0.12, 0.075, 0.98)
+	normal.border_color = Color(0.78, 0.59, 0.29, 1.0)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(9)
+	normal.content_margin_left = 8.0
+	normal.content_margin_right = 8.0
+	normal.content_margin_top = 5.0
+	normal.content_margin_bottom = 5.0
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.30, 0.20, 0.11, 1.0)
+	hover.border_color = Color(1.0, 0.82, 0.40, 1.0)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.10, 0.075, 0.05, 1.0)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", normal)
+	button.pressed.connect(callback)
+	return button
+
+func is_ui_touch(screen_pos: Vector2) -> bool:
+	if splash_root != null and is_instance_valid(splash_root) and splash_root.visible:
+		return splash_root.get_global_rect().has_point(screen_pos)
+	if hud_root == null or not is_instance_valid(hud_root):
+		return false
+	var controls := hud_root.find_children("*", "Control", true, false)
+	for node in controls:
+		var control := node as Control
+		if control != null and control.is_visible_in_tree() and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			if control.get_global_rect().has_point(screen_pos):
+				return true
+	return false
+
+func _play_splash_screen() -> void:
+	if not ResourceLoader.exists("res://assets/ui/dejara_splash.webp"):
+		return
+	splash_layer = CanvasLayer.new()
+	splash_layer.name = "DejAraSplash"
+	splash_layer.layer = 100
+	add_child(splash_layer)
+	splash_root = Control.new()
+	splash_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	splash_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	splash_layer.add_child(splash_root)
+	var image := TextureRect.new()
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.texture = load("res://assets/ui/dejara_splash.webp")
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_STOP
+	splash_root.add_child(image)
+	var shade := ColorRect.new()
+	shade.anchor_left = 0.0
+	shade.anchor_right = 1.0
+	shade.anchor_top = 0.72
+	shade.anchor_bottom = 1.0
+	shade.color = Color(0.025, 0.035, 0.06, 0.78)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	splash_root.add_child(shade)
+	var title := Label.new()
+	title.text = "دژآرا"
+	title.anchor_left = 0.0
+	title.anchor_right = 1.0
+	title.anchor_top = 0.76
+	title.anchor_bottom = 0.86
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.57))
+	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.8))
+	title.add_theme_constant_override("shadow_offset_x", 2)
+	title.add_theme_constant_override("shadow_offset_y", 3)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	splash_root.add_child(title)
+	var subtitle := Label.new()
+	subtitle.text = "سرزمین اَروان"
+	subtitle.anchor_left = 0.0
+	subtitle.anchor_right = 1.0
+	subtitle.anchor_top = 0.86
+	subtitle.anchor_bottom = 0.92
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 17)
+	subtitle.add_theme_color_override("font_color", Color(0.94, 0.91, 0.82))
+	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	splash_root.add_child(subtitle)
+	var progress := ProgressBar.new()
+	progress.anchor_left = 0.28
+	progress.anchor_right = 0.72
+	progress.anchor_top = 0.94
+	progress.anchor_bottom = 0.97
+	progress.min_value = 0.0
+	progress.max_value = 100.0
+	progress.value = 0.0
+	progress.show_percentage = false
+	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	splash_root.add_child(progress)
+	var tween := create_tween()
+	tween.tween_property(progress, "value", 100.0, 1.6)
+	await get_tree().create_timer(1.85).timeout
+	var fade := create_tween()
+	fade.tween_property(splash_root, "modulate:a", 0.0, 0.35)
+	await fade.finished
+	if is_instance_valid(splash_layer):
+		splash_layer.queue_free()
+	splash_layer = null
+	splash_root = null
+
 
 func _close_army() -> void:
 	army_panel.visible = false
