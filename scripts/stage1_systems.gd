@@ -368,7 +368,10 @@ func _update_tutorial_arrow() -> void:
 				screen_pos = cam.unproject_position(data["node"].global_position + Vector3(0.0, 3.0, 0.0))
 				break
 	elif tutorial_step == 2 or tutorial_step == 4 or tutorial_step == 6:
-		screen_pos = collect_button.global_position + Vector2(collect_button.size.x * 0.5, -24.0) if tutorial_step == 2 or tutorial_step == 4 else train_button.global_position + Vector2(train_button.size.x * 0.5, -24.0)
+		if tutorial_step == 2 or tutorial_step == 4:
+			screen_pos = collect_button.global_position + Vector2(collect_button.size.x * 0.5, -24.0)
+		else:
+			screen_pos = train_button.global_position + Vector2(train_button.size.x * 0.5, -24.0)
 	elif tutorial_step == 7:
 		screen_pos = campaign_button.global_position + Vector2(campaign_button.size.x * 0.5, -24.0)
 	elif tutorial_step == 8:
