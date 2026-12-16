@@ -2,12 +2,7 @@ extends Node3D
 
 const RaidController = preload("res://scripts/raid_controller.gd")
 const SAVE_PATH := "user://dejara_save.cfg"
-const SplashData01 = preload("res://assets/ui/splash_data_01.gd")
-const SplashData02 = preload("res://assets/ui/splash_data_02.gd")
-const SplashData03 = preload("res://assets/ui/splash_data_03.gd")
-const SplashData04 = preload("res://assets/ui/splash_data_04.gd")
-const SplashData05 = preload("res://assets/ui/splash_data_05.gd")
-const SplashData06 = preload("res://assets/ui/splash_data_06.gd")
+const SplashTexture: Texture2D = preload("res://assets/ui/dejara_splash.webp")
 
 var main_ref: Variant
 var raid: Variant
@@ -72,14 +67,8 @@ func initialize(main_node: Node3D) -> void:
 	call_deferred("_play_splash_screen")
 
 func _load_splash_texture() -> void:
-	var encoded := SplashData01.DATA + SplashData02.DATA + SplashData03.DATA
-	encoded += SplashData04.DATA + SplashData05.DATA + SplashData06.DATA
-	var image := Image.new()
-	var error: Error = image.load_webp_from_buffer(Marshalls.base64_to_raw(encoded))
-	if error != OK:
-		push_error("DejAra: splash image could not be decoded (%s)." % error_string(error))
-		return
-	splash_texture = ImageTexture.create_from_image(image)
+	splash_texture = SplashTexture
+
 
 func _process(delta: float) -> void:
 	_update_tutorial_arrow()
