@@ -8,18 +8,7 @@ const SCENERY_MARGIN: float = 14.0
 const FIELD_CENTER := Vector3(22.0, 0.0, 22.0)
 const CameraRig = preload("res://scripts/world_camera.gd")
 const Stage1Systems = preload("res://scripts/stage1_systems.gd")
-const AtlasData01 = preload("res://assets/ui/atlas_data_01.gd")
-const AtlasData02 = preload("res://assets/ui/atlas_data_02.gd")
-const AtlasData03 = preload("res://assets/ui/atlas_data_03.gd")
-const AtlasData04 = preload("res://assets/ui/atlas_data_04.gd")
-const AtlasData05 = preload("res://assets/ui/atlas_data_05.gd")
-const AtlasData06 = preload("res://assets/ui/atlas_data_06.gd")
-const AtlasData07 = preload("res://assets/ui/atlas_data_07.gd")
-const AtlasData08 = preload("res://assets/ui/atlas_data_08.gd")
-const AtlasData09 = preload("res://assets/ui/atlas_data_09.gd")
-const AtlasData10 = preload("res://assets/ui/atlas_data_10.gd")
-const AtlasData11 = preload("res://assets/ui/atlas_data_11.gd")
-const AtlasData12 = preload("res://assets/ui/atlas_data_12.gd")
+const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.webp")
 var building_atlas_texture: Texture2D
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
@@ -164,15 +153,8 @@ func _ready() -> void:
 
 
 func _load_building_atlas() -> void:
-	var encoded := AtlasData01.DATA + AtlasData02.DATA + AtlasData03.DATA + AtlasData04.DATA
-	encoded += AtlasData05.DATA + AtlasData06.DATA + AtlasData07.DATA + AtlasData08.DATA
-	encoded += AtlasData09.DATA + AtlasData10.DATA + AtlasData11.DATA + AtlasData12.DATA
-	var image := Image.new()
-	var error: Error = image.load_webp_from_buffer(Marshalls.base64_to_raw(encoded))
-	if error != OK:
-		push_error("DejAra: building atlas could not be decoded (%s)." % error_string(error))
-		return
-	building_atlas_texture = ImageTexture.create_from_image(image)
+	building_atlas_texture = BuildingAtlas
+
 
 # ---------- World setup: environment, 50x50 ground and build grid ----------
 
@@ -833,8 +815,8 @@ func _make_building_atlas_sprite(building_type: String) -> Node3D:
 	var sprite := Sprite3D.new()
 	sprite.name = "HighQualityBuildingArt"
 	sprite.texture = frame
-	sprite.pixel_size = 0.031
-	sprite.position = Vector3(0.0, cell_size * 0.0155, 0.0)
+	sprite.pixel_size = 0.0417
+	sprite.position = Vector3(0.0, cell_size * 0.02085, 0.0)
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.alpha_scissor_threshold = 0.08
