@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, stage1-playable-village, stage2-contextual-ui-tutorial]
+    branches: [main, stage1-playable-village, "stage2-*"]
   workflow_dispatch:
 
 permissions:
