@@ -73,15 +73,15 @@ const START_VILLAGE = [
 
 # Approximate model heights, used so a tap on the roof of a tall building still picks it.
 const BUILDING_HEIGHTS = {
-	"Citadel": 5.6,
-	"GoldMine": 2.2,
-	"ElixirCollector": 2.5,
-	"GoldStorage": 2.8,
-	"ElixirStorage": 2.2,
-	"Barracks": 2.8,
-	"ArmyCamp": 1.4,
-	"BuilderHut": 1.3,
-	"Cannon": 2.8
+	"Citadel": 5.2,
+	"GoldMine": 4.1,
+	"ElixirCollector": 4.1,
+	"GoldStorage": 4.1,
+	"ElixirStorage": 4.1,
+	"Barracks": 4.1,
+	"ArmyCamp": 4.1,
+	"BuilderHut": 3.8,
+	"Cannon": 4.1
 }
 
 var citadel_level: int = 1
@@ -437,6 +437,11 @@ func _clear_selection() -> void:
 
 # Called by the camera when a finger lands. Returns true if it landed on a building
 # or an obstacle (the camera then leaves that finger to the game).
+func is_ui_touch(screen_pos: Vector2) -> bool:
+	if stage1_systems == null or not is_instance_valid(stage1_systems):
+		return false
+	return bool(stage1_systems.call("is_ui_touch", screen_pos))
+
 func building_press(screen_pos: Vector2) -> bool:
 	press_obstacle = false
 	drag_id = ""
@@ -802,8 +807,8 @@ func _make_building_atlas_sprite(building_type: String) -> Node3D:
 	var sprite := Sprite3D.new()
 	sprite.name = "HighQualityBuildingArt"
 	sprite.texture = frame
-	sprite.pixel_size = 0.023
-	sprite.position = Vector3(0.0, cell_size * 0.0115, 0.0)
+	sprite.pixel_size = 0.031
+	sprite.position = Vector3(0.0, cell_size * 0.0155, 0.0)
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.alpha_scissor_threshold = 0.08
