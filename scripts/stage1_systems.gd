@@ -2,7 +2,7 @@ extends Node3D
 
 const RaidController = preload("res://scripts/raid_controller.gd")
 const SAVE_PATH := "user://dejara_save.cfg"
-const SplashTexture: Texture2D = preload("res://assets/ui/dejara_splash.webp")
+const SplashTexture: Texture2D = preload("res://assets/ui/dejara_splash.svg")
 
 var main_ref: Variant
 var raid: Variant
