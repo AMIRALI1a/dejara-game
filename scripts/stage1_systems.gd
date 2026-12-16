@@ -9,7 +9,9 @@ var hud: CanvasLayer
 var hud_root: Control
 var splash_layer: CanvasLayer
 var splash_root: Control
-var resources_label: Label
+var resources_label: VBoxContainer
+var resource_amount_labels: Dictionary = {}
+var resource_progress_bars: Dictionary = {}
 var selected_label: Label
 var message_label: Label
 var tutorial_panel: PanelContainer
@@ -96,8 +98,8 @@ func _build_hud() -> void:
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists("res://assets/ui/dejara_splash.webp"):
-		avatar.texture = load("res://assets/ui/dejara_splash.webp")
+	if ResourceLoader.exists("res://assets/ui/hero_avatar.webp"):
+		avatar.texture = load("res://assets/ui/hero_avatar.webp")
 	profile_row.add_child(avatar)
 	var profile_text := VBoxContainer.new()
 	profile_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -116,18 +118,15 @@ func _build_hud() -> void:
 	profile_text.add_child(level_label)
 
 	# Four compact resource rows, stacked like the reference HUD.
-	var resources := _panel(hud_root, "ResourceStack", Vector2(0.705, 0.02), Vector2(0.985, 0.245))
-	var resource_box := VBoxContainer.new()
-	resource_box.add_theme_constant_override("separation", 3)
-	resource_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	resources.add_child(resource_box)
-	resources_label = Label.new()
-	resources_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	resources_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	resources_label.add_theme_font_size_override("font_size", 13)
-	resources_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.77))
+	var resources := _panel(hud_root, "ResourceStack", Vector2(0.705, 0.02), Vector2(0.985, 0.285))
+	resources_label = VBoxContainer.new()
+	resources_label.add_theme_constant_override("separation", 4)
 	resources_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	resource_box.add_child(resources_label)
+	resources.add_child(resources_label)
+	_add_resource_row(resources_label, "gold", "🪙", Color(0.96, 0.70, 0.12), "زر")
+	_add_resource_row(resources_label, "elixir", "✦", Color(0.82, 0.20, 0.86), "اکسیر")
+	_add_resource_row(resources_label, "ember", "◈", Color(0.20, 0.70, 0.88), "جوهر آذر")
+	_add_resource_row(resources_label, "gems", "◆", Color(0.20, 0.88, 0.73), "گوهر")
 
 	# Left-side shortcuts: only real functions are shown.
 	var left_menu := _panel(hud_root, "SideMenu", Vector2(0.015, 0.30), Vector2(0.15, 0.59))
@@ -144,8 +143,19 @@ func _build_hud() -> void:
 	battle_entry_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	battle_menu.add_child(battle_entry_box)
 	campaign_button = _make_button("⚔\nنبرد", Callable(self, "_open_campaign"))
-	campaign_button.custom_minimum_size = Vector2(0.0, 86.0)
+	campaign_button.custom_minimum_size = Vector2(0.0, 92.0)
+	campaign_button.add_theme_font_size_override("font_size", 20)
 	battle_entry_box.add_child(campaign_button)
+
+	# Army shortcut occupies the lower-right HUD position.
+	var army_menu := _panel(hud_root, "ArmyEntry", Vector2(0.855, 0.80), Vector2(0.985, 0.985))
+	var army_entry_box := VBoxContainer.new()
+	army_entry_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	army_menu.add_child(army_entry_box)
+	army_button = _make_button("♜\nسپاه", Callable(self, "_show_army"))
+	army_button.custom_minimum_size = Vector2(0.0, 82.0)
+	army_button.add_theme_font_size_override("font_size", 18)
+	army_entry_box.add_child(army_button)
 
 	# Context action tray appears only after a real building/obstacle selection.
 	main_actions_panel = _panel(hud_root, "ContextActions", Vector2(0.22, 0.79), Vector2(0.78, 0.985))
@@ -259,6 +269,78 @@ func _build_hud() -> void:
 	battle_panel.visible = false
 	tutorial_panel.visible = true
 	_update_tutorial()
+
+func _add_resource_row(parent: VBoxContainer, key: String, symbol: String, tint: Color, caption: String) -> void:
+	var row := PanelContainer.new()
+	row.custom_minimum_size = Vector2(0.0, 30.0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row_style := StyleBoxFlat.new()
+	row_style.bg_color = Color(0.035, 0.055, 0.085, 0.92)
+	row_style.border_color = tint.darkened(0.20)
+	row_style.set_border_width_all(1)
+	row_style.set_corner_radius_all(8)
+	row_style.content_margin_left = 6.0
+	row_style.content_margin_right = 6.0
+	row_style.content_margin_top = 2.0
+	row_style.content_margin_bottom = 2.0
+	row.add_theme_stylebox_override("panel", row_style)
+	parent.add_child(row)
+
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 5)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(line)
+	var icon := Label.new()
+	icon.text = symbol
+	icon.custom_minimum_size = Vector2(25.0, 0.0)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.add_theme_color_override("font_color", tint)
+	icon.add_theme_font_size_override("font_size", 18)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(icon)
+
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.value = 50.0
+	bar.show_percentage = false
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.custom_minimum_size = Vector2(72.0, 18.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.12, 0.13, 0.15, 1.0)
+	bar_bg.set_corner_radius_all(5)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = tint
+	bar_fill.set_corner_radius_all(5)
+	bar.add_theme_stylebox_override("background", bar_bg)
+	bar.add_theme_stylebox_override("fill", bar_fill)
+	line.add_child(bar)
+	resource_progress_bars[key] = bar
+
+	var amount := Label.new()
+	amount.text = "0"
+	amount.custom_minimum_size = Vector2(64.0, 0.0)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	amount.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84))
+	amount.add_theme_font_size_override("font_size", 12)
+	amount.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(amount)
+	resource_amount_labels[key] = amount
+
+func _format_resource_amount(value: int) -> String:
+	var raw := str(maxi(value, 0))
+	var result := ""
+	var count := 0
+	for i in range(raw.length() - 1, -1, -1):
+		result = raw.substr(i, 1) + result
+		count += 1
+		if count == 3 and i > 0:
+			result = "," + result
+			count = 0
+	return result
 
 func _panel(parent: Control, panel_name: String, top_left: Vector2, bottom_right: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -420,10 +502,21 @@ func _make_button(caption: String, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	return button
 
+func _set_resource_row(key: String, amount: int, pending: int, capacity: int) -> void:
+	if resource_amount_labels.has(key):
+		var suffix := "  +" + _format_resource_amount(pending) if pending > 0 else ""
+		resource_amount_labels[key].text = _format_resource_amount(amount) + suffix
+	if resource_progress_bars.has(key):
+		var bar: ProgressBar = resource_progress_bars[key]
+		bar.value = clampf(float(amount) / float(maxi(capacity, 1)) * 100.0, 0.0, 100.0)
+
 func _refresh_hud() -> void:
 	if resources_label == null:
 		return
-	resources_label.text = "زر: %d (+%d)\nاکسیر: %d (+%d)\nجوهر آذر: %d\nگوهر: %d\nرزم‌آور: %d/%d" % [gold, gold_pending, elixir, elixir_pending, ember_ink, gems, troop_count, army_capacity]
+	_set_resource_row("gold", gold, gold_pending, 1000)
+	_set_resource_row("elixir", elixir, elixir_pending, 1000)
+	_set_resource_row("ember", ember_ink, 0, 100)
+	_set_resource_row("gems", gems, 0, 100)
 	if army_label != null and army_panel.visible:
 		army_label.text = "ترکیب فعلی\nرزم‌آور: %d\nظرفیت اردوگاه: %d" % [troop_count, army_capacity]
 	if campaign_panel != null:
