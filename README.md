@@ -3,11 +3,11 @@
 Godot 4 mobile strategy prototype, using original DejAra visuals and Clash-like base-building conventions.
 
 ## Map
-- Buildable map: **40 × 40 cells** (1 world unit per cell).
-- The public CoC base editor describes the Home Village grid as **44 × 44 tiles**. DejAra deliberately uses 40 × 40 as requested; it is not an exact reproduction of the Clash map dimensions.
+- Buildable map: **44 × 44 cells** (1 world unit per cell).
+- The public CoC base editor describes the Home Village grid as **44 × 44 tiles**. DejAra deliberately uses 44 × 44 as requested; it is not an exact reproduction of the Clash map dimensions.
 - Cell coordinates are integer `(x, z)`, zero-based. Cell centers are at `(x + 0.5, z + 0.5)`.
 - Each building is defined by a width × depth footprint. The occupancy map records every cell under each building, not just its center.
-- A placement is rejected if its footprint crosses the 40 × 40 border or overlaps any occupied cell.
+- A placement is rejected if its footprint crosses the 44 × 44 border or overlaps any occupied cell.
 
 ## Building footprints
 | DejAra building type | Footprint | Basis |
@@ -28,7 +28,7 @@ These footprints are initial placement rules, not a claim that Supercell publish
 ## Camera and touch
 - Orthographic projection; fixed azimuth/elevation (no free rotation).
 - Zoom-to-fit is recalculated from viewport aspect ratio so portrait/landscape windows do not use the same fixed zoom value.
-- At maximum zoom-out the camera locks to the center of the 40 × 40 map.
+- At maximum zoom-out the camera locks to the center of the 44 × 44 map.
 - Zooming in unlocks panning; panning is clamped to the surrounding scenic world.
 - One-finger drag is inverted per the requested control scheme:
   - finger moves up → camera/view moves down (world appears to move down);
@@ -43,7 +43,7 @@ These footprints are initial placement rules, not a claim that Supercell publish
 - Small stylized environment, limited shadow distance and no high-cost post-processing.
 
 ## Current implementation boundary
-This commit implements the 40×40 occupancy foundation and camera/touch behavior. It reserves the Citadel at cells (18,18) through (21,21), exactly 4×4 cells. The placement-validation API is ready for future building selection/ghost UI; full interactive drag-to-place, rotation, wall drawing, range overlays, saving, battle rules and polished final art are not yet implemented.
+This prototype implements a 44×44 buildable occupancy area inside a 50×50 field, a three-cell obstacle border, a stone perimeter path, distant scenery, and camera/touch behavior. It reserves the Citadel at cells (18,18) through (21,21), exactly 4×4 cells. The placement-validation API is ready for future building selection/ghost UI; full interactive drag-to-place, rotation, wall drawing, range overlays, saving, battle rules and polished final art are not yet implemented.
 
 ## References
 - CoC community base editor: 44×44 tile Home Village grid and per-building footprints: https://cocwiki.com/tools/base-editor
@@ -59,7 +59,7 @@ This commit implements the 40×40 occupancy foundation and camera/touch behavior
 - Godot Camera3D ray projection for ground-plane anchoring: https://docs.godotengine.org/en/stable/classes/class_camera3d.html
 
 ## Test checklist
-1. Confirm all 40 × 40 cells are visible and countable at high zoom.
+1. Confirm all 44 × 44 cells are visible and countable at high zoom.
 2. Confirm Citadel footprint occupies the 4 × 4 cells from (18,18) through (21,21).
 3. Confirm an attempted building at an occupied cell is rejected.
 4. Confirm a 3 × 3 building fits in empty cells and is rejected if any occupied cell overlaps.
@@ -68,3 +68,12 @@ This commit implements the 40×40 occupancy foundation and camera/touch behavior
 7. At maximum zoom-out, verify panning is locked and map is centered.
 8. Zoom in and pan to every edge; no empty void should appear beyond the scenic bounds.
 9. Verify on the target Android device; no real-device test has been performed by the authoring environment.
+
+
+## World and obstacles
+- The visible ground is 50 × 50 cells: 44 × 44 buildable cells plus a 3-cell border on every side.
+- The initial village contains up to 40 randomly placed obstacles plus one gem chest; the hard obstacle cap is 45.
+- Obstacles keep a one-cell clearance from buildings and from one another. Their distribution is weighted toward the field edges.
+- The stone path and scenic props are outside the 50 × 50 field; no scenic prop is placed on the road.
+- Dynamic shadows are disabled for the prototype.
+- Obstacle tapping displays its Persian name, footprint, and future removal cost; removal itself is intentionally not implemented in this stage.
