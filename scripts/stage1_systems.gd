@@ -108,10 +108,6 @@ func _build_hud() -> void:
 	campaign_button = _make_button("نبرد", Callable(self, "_open_campaign"))
 	battle_box.add_child(campaign_button)
 
-	var build_menu := _panel(hud, "BuildEntry", Vector2(0.86, 0.80), Vector2(0.985, 0.985))
-	var build_box := VBoxContainer.new()
-	build_menu.add_child(build_box)
-	build_box.add_child(_make_button("ساخت", Callable(self, "_show_build_menu")))
 
 	main_actions_panel = _panel(hud, "ContextActions", Vector2(0.25, 0.79), Vector2(0.75, 0.985))
 	var bottom_box := VBoxContainer.new()
@@ -292,17 +288,17 @@ func on_selection_cleared() -> void:
 
 func _on_collect_pressed() -> void:
 	if selected_building_type == "GoldMine":
-		var amount: int = mini(gold_pending, 1000 - gold)
-		gold += amount
-		gold_pending -= amount
-		message_label.text = "%d زر به خزانه منتقل شد." % amount
+		var gold_amount: int = mini(gold_pending, 1000 - gold)
+		gold += gold_amount
+		gold_pending -= gold_amount
+		message_label.text = "%d زر به خزانه منتقل شد." % gold_amount
 		if tutorial_step == 2:
 			tutorial_step = 3
 	elif selected_building_type == "ElixirCollector":
-		var amount: int = mini(elixir_pending, 1000 - elixir)
-		elixir += amount
-		elixir_pending -= amount
-		message_label.text = "%d اکسیر به انبار منتقل شد." % amount
+		var elixir_amount: int = mini(elixir_pending, 1000 - elixir)
+		elixir += elixir_amount
+		elixir_pending -= elixir_amount
+		message_label.text = "%d اکسیر به انبار منتقل شد." % elixir_amount
 		if tutorial_step == 4:
 			tutorial_step = 5
 	_refresh_hud()
@@ -495,7 +491,7 @@ func _return_to_village() -> void:
 		main_ref.camera_rig.camera.current = true
 	battle_panel.visible = false
 	main_actions_panel.visible = true
-	tutorial_panel.visible = tutorial_step < 5
+	tutorial_panel.visible = tutorial_step < 11
 	finish_button.text = "پایان نبرد و محاسبه ستاره‌ها"
 	if finish_button.pressed.is_connected(_return_to_village):
 		finish_button.pressed.disconnect(_return_to_village)
