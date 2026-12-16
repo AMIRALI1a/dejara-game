@@ -50,7 +50,7 @@ The current prototype includes:
 - 40 regular obstacles plus one Gem Chest. Obstacles are biased toward the edges and keep a one-cell clearance from buildings and other obstacles. The 45 regular-obstacle cap excludes the Gem Chest.
 - Obstacle selection shows the name, footprint and planned removal cost. Actual removal is not implemented yet.
 - Resource counters for Gold, Elixir, Ember Ink and Gems. The Gold Mine and Elixir Spring generate one pending unit every two seconds; collecting transfers pending resources into storage, capped at 1,000 each.
-- Barracks training for the first Arvan Warrior troop, costing 50 Elixir per troop; Army Camp capacity is 10.
+- Barracks training for the first Arvan Warrior troop, costing 50 Elixir per troop; Army Camp capacity is 10. The starting roster follows the TH1 core set: one Cannon, one Army Camp, one Barracks, one Gold Mine, one Elixir Collector, one of each storage and one Builder Workshop. The Laboratory and Archer Tower are defined as future building types but remain locked at Citadel 1.
 - A guided first-session tutorial: collect Gold, collect Elixir, train a Warrior, then enter the Dīv campaign.
 - Three single-player Dīv camp levels. A level unlocks after at least one star on the previous level. Battles have no timer; the player deploys troops and can end a battle to calculate stars.
 - Star rules: one star for destroying the core or reaching 50%; two stars for both; three stars for destroying every target building. First-clear rewards are granted once per level.

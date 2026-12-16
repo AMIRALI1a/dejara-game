@@ -307,6 +307,9 @@ func _cell_near_obstacle(cell: Vector2i) -> bool:
 	return false
 
 func try_place_building(building_type: String, origin: Vector2i) -> bool:
+	var limit: int = get_building_limit(building_type)
+	if limit <= 0 or count_buildings(building_type) >= limit:
+		return false
 	return _reserve_building(building_type, origin)
 
 func get_building_at_cell(cell: Vector2i) -> String:

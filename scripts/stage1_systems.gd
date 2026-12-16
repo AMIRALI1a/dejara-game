@@ -70,7 +70,7 @@ func _build_hud() -> void:
 	top.anchor_left = 0.02
 	top.anchor_right = 0.98
 	top.anchor_top = 0.015
-	top.anchor_bottom = 0.13
+	top.anchor_bottom = 0.17
 	top.offset_left = 0.0
 	top.offset_right = 0.0
 	top.offset_top = 0.0
@@ -81,11 +81,11 @@ func _build_hud() -> void:
 	var title := Label.new()
 	title.text = "دژآرا  |  سرزمین اَروان  |  ارگ سطح ۱"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_font_size_override("font_size", 15)
 	top_box.add_child(title)
 	resources_label = Label.new()
 	resources_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	resources_label.add_theme_font_size_override("font_size", 15)
+	resources_label.add_theme_font_size_override("font_size", 12)
 	top_box.add_child(resources_label)
 
 	var bottom := PanelContainer.new()
@@ -93,7 +93,7 @@ func _build_hud() -> void:
 	bottom.name = "MainActions"
 	bottom.anchor_left = 0.02
 	bottom.anchor_right = 0.98
-	bottom.anchor_top = 0.84
+	bottom.anchor_top = 0.67
 	bottom.anchor_bottom = 0.985
 	hud.add_child(bottom)
 	var bottom_box := VBoxContainer.new()
@@ -101,7 +101,7 @@ func _build_hud() -> void:
 	selected_label = Label.new()
 	selected_label.text = "برای دیدن اطلاعات، یک ساختمان یا مانع را لمس کن."
 	selected_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	selected_label.add_theme_font_size_override("font_size", 13)
+	selected_label.add_theme_font_size_override("font_size", 12)
 	bottom_box.add_child(selected_label)
 	action_panel = HBoxContainer.new()
 	action_panel.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -120,7 +120,7 @@ func _build_hud() -> void:
 	menu.add_child(_make_button("ارتش", Callable(self, "_show_army")))
 	message_label = Label.new()
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message_label.add_theme_font_size_override("font_size", 12)
+	message_label.add_theme_font_size_override("font_size", 11)
 	bottom_box.add_child(message_label)
 
 	tutorial_panel = PanelContainer.new()
@@ -159,7 +159,7 @@ func _build_hud() -> void:
 	battle_panel = PanelContainer.new()
 	battle_panel.anchor_left = 0.12
 	battle_panel.anchor_right = 0.88
-	battle_panel.anchor_top = 0.63
+	battle_panel.anchor_top = 0.60
 	battle_panel.anchor_bottom = 0.98
 	hud.add_child(battle_panel)
 	var battle_box := VBoxContainer.new()
@@ -179,7 +179,7 @@ func _build_hud() -> void:
 func _make_button(caption: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(0.0, 38.0)
+	button.custom_minimum_size = Vector2(0.0, 34.0)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(callback)
 	return button
