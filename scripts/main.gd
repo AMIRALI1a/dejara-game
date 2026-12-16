@@ -38,12 +38,12 @@ const BUILDING_NAMES = {
 	"ElixirStorage": "خمره اکسیر",
 	"Barracks": "پادگان",
 	"ArmyCamp": "اردوگاه",
-	"Cannon": "برج توپ",
+	"Cannon": "توپ سنگ‌انداز",
 	"BuilderHut": "کارگاه استادکار"
 }
 
 # How many of each building the player may have at each Citadel level.
-# Level 1 follows Clash of Clans Town Hall 1 (2 Builder huts follow the design doc).
+# Level 1 follows the Town Hall 1 core roster; later unlocks remain locked.
 const TOWN_HALL_LIMITS = {
 	1: {
 		"GoldMine": 1,
@@ -57,7 +57,7 @@ const TOWN_HALL_LIMITS = {
 	}
 }
 
-# The village a new player starts with (Citadel level 1). Cannons are built by the player.
+# The village a new player starts with (Citadel level 1), including its first defensive cannon.
 const START_VILLAGE = [
 	["Citadel", Vector2i(20, 20)],
 	["GoldMine", Vector2i(13, 18)],
@@ -132,7 +132,7 @@ var occupied_cells: Dictionary = {}
 var placed_buildings: Array[Dictionary] = []
 var building_serial: int = 0
 var grid_tiles_multimesh: MultiMesh
-var stage1_systems: Node3D = null
+var stage1_systems: Variant = null
 
 func _ready() -> void:
 	_build_environment()
@@ -292,12 +292,19 @@ func _can_place_ignoring(building_type: String, origin: Vector2i, ignore_id: Str
 			var cell := Vector2i(x, z)
 			if x < 0 or z < 0 or x >= BOARD_SIZE or z >= BOARD_SIZE:
 				return false
-			if obstacle_cells.has(cell):
+			if _cell_near_obstacle(cell):
 				return false
 			if occupied_cells.has(cell):
 				if String(occupied_cells[cell]) != ignore_id:
 					return false
 	return true
+
+func _cell_near_obstacle(cell: Vector2i) -> bool:
+	for z in range(cell.y - 1, cell.y + 2):
+		for x in range(cell.x - 1, cell.x + 2):
+			if obstacle_cells.has(Vector2i(x, z)):
+				return true
+	return false
 
 func try_place_building(building_type: String, origin: Vector2i) -> bool:
 	return _reserve_building(building_type, origin)

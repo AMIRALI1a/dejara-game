@@ -42,8 +42,26 @@ These footprints are initial placement rules, not a claim that Supercell publish
 - Ground-cell colors are unshaded to avoid the black-ground issue discovered in the first prototype.
 - Small stylized environment, dynamic shadows disabled and no high-cost post-processing.
 
-## Current implementation boundary
-This prototype implements a 44×44 buildable occupancy area inside a 50×50 field, a three-cell obstacle border, a stone perimeter path, distant scenery, and camera/touch behavior. It reserves the Citadel at cells (18,18) through (21,21), exactly 4×4 cells. The placement-validation API is ready for future building selection/ghost UI; full interactive drag-to-place, rotation, wall drawing, range overlays, saving, battle rules and polished final art are not yet implemented.
+## Current playable stage: Citadel level 1
+The current prototype includes:
+- A 50 × 50 field, with 44 × 44 buildable cells and a non-buildable 3-cell perimeter.
+- A starting village with the Citadel, Gold Mine, Elixir Spring, two storages, Barracks, Army Camp, one Builder Workshop and one Stone-Thrower Cannon.
+- A 4 × 4 Citadel footprint; the initial Cannon is 3 × 3. Other footprints are defined in the data table above.
+- 40 regular obstacles plus one Gem Chest. Obstacles are biased toward the edges and keep a one-cell clearance from buildings and other obstacles. The 45 regular-obstacle cap excludes the Gem Chest.
+- Obstacle selection shows the name, footprint and planned removal cost. Actual removal is not implemented yet.
+- Resource counters for Gold, Elixir, Ember Ink and Gems. The Gold Mine and Elixir Spring generate one pending unit every two seconds; collecting transfers pending resources into storage, capped at 1,000 each.
+- Barracks training for the first Arvan Warrior troop, costing 50 Elixir per troop; Army Camp capacity is 10.
+- A guided first-session tutorial: collect Gold, collect Elixir, train a Warrior, then enter the Dīv campaign.
+- Three single-player Dīv camp levels. A level unlocks after at least one star on the previous level. Battles have no timer; the player deploys troops and can end a battle to calculate stars.
+- Star rules: one star for destroying the core or reaching 50%; two stars for both; three stars for destroying every target building. First-clear rewards are granted once per level.
+- Local save data stored in `user://dejara_save.cfg` for resources, troop count, tutorial progress, stars and first-clear rewards.
+- A procedural, temporary 3D battle arena and simple warrior units.
+
+### Deliberate prototype limits
+This is a first playable vertical slice, not a finished Clash-like game. Dīv camps currently use simple procedural meshes; friendly troops move directly toward the nearest target; enemy defenses do not yet attack; there is no pathfinding, troop death, building upgrade timer, obstacle removal, full construction shop, multiplayer, backend account or final character art. The three Dīv levels vary in target count and durability, but their layouts are still prototype layouts. These are explicit next-stage tasks, not features claimed as complete.
+
+## Android build
+The GitHub Actions workflow exports a debug APK for arm64 Android. The APK must pass the Godot headless import and export steps before it is considered a successful build. Install and test the resulting artifact on the Poco C65 before treating the mobile build as verified.
 
 ## References
 - CoC community base editor: 44×44 tile Home Village grid and per-building footprints: https://cocwiki.com/tools/base-editor

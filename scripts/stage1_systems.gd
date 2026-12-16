@@ -3,8 +3,8 @@ extends Node3D
 const RaidController = preload("res://scripts/raid_controller.gd")
 const SAVE_PATH := "user://dejara_save.cfg"
 
-var main_ref: Node3D
-var raid: Node3D
+var main_ref: Variant
+var raid: Variant
 var hud: CanvasLayer
 var resources_label: Label
 var selected_label: Label
@@ -13,6 +13,7 @@ var tutorial_panel: PanelContainer
 var tutorial_label: Label
 var tutorial_button: Button
 var action_panel: HBoxContainer
+var main_actions_panel: PanelContainer
 var collect_button: Button
 var train_button: Button
 var campaign_panel: PanelContainer
@@ -25,8 +26,8 @@ var gold: int = 500
 var elixir: int = 500
 var ember_ink: int = 0
 var gems: int = 50
-var gold_pending: int = 0
-var elixir_pending: int = 0
+var gold_pending: int = 50
+var elixir_pending: int = 50
 var troop_count: int = 0
 var army_capacity: int = 10
 var tutorial_step: int = 0
@@ -88,6 +89,7 @@ func _build_hud() -> void:
 	top_box.add_child(resources_label)
 
 	var bottom := PanelContainer.new()
+	main_actions_panel = bottom
 	bottom.name = "MainActions"
 	bottom.anchor_left = 0.02
 	bottom.anchor_right = 0.98
@@ -125,7 +127,7 @@ func _build_hud() -> void:
 	tutorial_panel.anchor_left = 0.12
 	tutorial_panel.anchor_right = 0.88
 	tutorial_panel.anchor_top = 0.22
-	tutorial_panel.anchor_bottom = 0.42
+	tutorial_panel.anchor_bottom = 0.52
 	hud.add_child(tutorial_panel)
 	var tutorial_box := VBoxContainer.new()
 	tutorial_panel.add_child(tutorial_box)
@@ -139,8 +141,8 @@ func _build_hud() -> void:
 	campaign_panel = PanelContainer.new()
 	campaign_panel.anchor_left = 0.18
 	campaign_panel.anchor_right = 0.82
-	campaign_panel.anchor_top = 0.25
-	campaign_panel.anchor_bottom = 0.70
+	campaign_panel.anchor_top = 0.12
+	campaign_panel.anchor_bottom = 0.82
 	hud.add_child(campaign_panel)
 	var campaign_box := VBoxContainer.new()
 	campaign_panel.add_child(campaign_box)
@@ -157,7 +159,7 @@ func _build_hud() -> void:
 	battle_panel = PanelContainer.new()
 	battle_panel.anchor_left = 0.12
 	battle_panel.anchor_right = 0.88
-	battle_panel.anchor_top = 0.72
+	battle_panel.anchor_top = 0.63
 	battle_panel.anchor_bottom = 0.98
 	hud.add_child(battle_panel)
 	var battle_box := VBoxContainer.new()
@@ -286,11 +288,13 @@ func _on_tutorial_button() -> void:
 func _open_campaign() -> void:
 	if battle_active:
 		return
+	tutorial_panel.visible = false
 	campaign_panel.visible = true
 	_refresh_hud()
 
 func _close_campaign() -> void:
 	campaign_panel.visible = false
+	tutorial_panel.visible = tutorial_step < 5
 
 func _on_level_pressed(level: int) -> void:
 	if level > 1 and campaign_stars[level - 2] < 1:
@@ -305,6 +309,7 @@ func _start_raid(level: int) -> void:
 	current_level = level
 	campaign_panel.visible = false
 	battle_active = true
+	main_actions_panel.visible = false
 	for child in main_ref.get_children():
 		if child is Node3D and child != self:
 			child.visible = false
@@ -351,8 +356,10 @@ func _on_battle_finished(stars: int, percent: int, core_is_destroyed: bool) -> v
 	battle_label.text = "نبرد پایان یافت\n%s  |  تخریب %d٪\nپاداش نخستین پیروزی: %d زر و %d اکسیر" % [star_text, percent, reward_gold if stars > 0 else 0, reward_elixir if stars > 0 else 0]
 	deploy_button.visible = false
 	finish_button.text = "بازگشت به دهکده"
-	finish_button.pressed.disconnect(_on_finish_pressed)
-	finish_button.pressed.connect(_return_to_village)
+	if finish_button.pressed.is_connected(_on_finish_pressed):
+		finish_button.pressed.disconnect(_on_finish_pressed)
+	if not finish_button.pressed.is_connected(_return_to_village):
+		finish_button.pressed.connect(_return_to_village)
 	message_label.text = "برای ادامه، به دهکده برگرد."
 	if tutorial_step == 4 and stars > 0:
 		tutorial_step = 5
@@ -369,9 +376,13 @@ func _return_to_village() -> void:
 	if main_ref.camera_rig != null:
 		main_ref.camera_rig.camera.current = true
 	battle_panel.visible = false
+	main_actions_panel.visible = true
+	tutorial_panel.visible = tutorial_step < 5
 	finish_button.text = "پایان نبرد و محاسبه ستاره‌ها"
-	finish_button.pressed.disconnect(_return_to_village)
-	finish_button.pressed.connect(_on_finish_pressed)
+	if finish_button.pressed.is_connected(_return_to_village):
+		finish_button.pressed.disconnect(_return_to_village)
+	if not finish_button.pressed.is_connected(_on_finish_pressed):
+		finish_button.pressed.connect(_on_finish_pressed)
 	_refresh_hud()
 	_save_game()
 

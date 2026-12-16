@@ -57,8 +57,10 @@ func _build_enemy_camp() -> void:
 	_add_enemy("هسته دیوان", Vector3(15.0, 0.0, 11.0), Vector2(3.2, 3.2), 180.0 * hp_scale, true, Color(0.36, 0.22, 0.19))
 	_add_enemy("برج دیده‌بانی", Vector3(8.0, 0.0, 8.0), Vector2(2.2, 2.2), 90.0 * hp_scale, false, Color(0.48, 0.35, 0.23))
 	_add_enemy("انبار غنیمت", Vector3(22.0, 0.0, 8.0), Vector2(2.5, 2.5), 80.0 * hp_scale, false, Color(0.63, 0.47, 0.22))
-	_add_enemy("چادر دیوان", Vector3(8.0, 0.0, 17.0), Vector2(2.4, 2.4), 70.0 * hp_scale, false, Color(0.42, 0.25, 0.22))
-	_add_enemy("کارگاه جنگی", Vector3(22.0, 0.0, 17.0), Vector2(2.5, 2.5), 85.0 * hp_scale, false, Color(0.38, 0.34, 0.28))
+	if battle_level >= 2:
+		_add_enemy("چادر دیوان", Vector3(8.0, 0.0, 17.0), Vector2(2.4, 2.4), 70.0 * hp_scale, false, Color(0.42, 0.25, 0.22))
+	if battle_level >= 3:
+		_add_enemy("کارگاه جنگی", Vector3(22.0, 0.0, 17.0), Vector2(2.5, 2.5), 85.0 * hp_scale, false, Color(0.38, 0.34, 0.28))
 	# The rear guard is a visual landmark and is not counted as a destructible building.
 	_add_box(Vector3(1.0, 2.2, 1.0), Vector3(15.0, 1.1, 4.0), Color(0.25, 0.22, 0.20))
 	_add_sphere(0.72, Vector3(15.0, 2.5, 4.0), Color(0.48, 0.22, 0.18))
