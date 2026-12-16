@@ -143,7 +143,11 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 func _on_drag(event: InputEventScreenDrag) -> void:
 	if claimed_index >= 0:
 		if event.index == claimed_index and claim_handler != null:
-			claim_handler.call("building_drag", event.position)
+			var keep_claim: bool = claim_handler.call("building_drag", event.position)
+			if not keep_claim:
+				# The game gave the finger back (it was only a view drag): pan from here.
+				claimed_index = -1
+				touch_points[event.index] = event.position
 		return
 	touch_points[event.index] = event.position
 	if touch_points.size() >= 2:

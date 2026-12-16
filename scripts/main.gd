@@ -95,6 +95,37 @@ var marker: MeshInstance3D
 var marker_material: StandardMaterial3D
 var hud_selected: Label
 
+# ---------- Obstacles (trees, stumps, rocks...) ----------
+# Sizes, removal costs and respawn weights follow Clash of Clans' public obstacle tables.
+# Names are DejAra's own. Removal itself comes in a later step.
+const OBSTACLE_TYPES = {
+	"Mushroom": {"name": "قارچ", "size": 2, "weight": 10, "cost": 100, "currency": "اکسیر", "height": 1.3},
+	"TrunkA": {"name": "کنده‌ی درخت", "size": 2, "weight": 10, "cost": 1000, "currency": "اکسیر", "height": 1.2},
+	"TrunkB": {"name": "کنده‌ی شکسته", "size": 2, "weight": 10, "cost": 1000, "currency": "اکسیر", "height": 2.2},
+	"FallenTrunk": {"name": "تنه‌ی افتاده", "size": 2, "weight": 20, "cost": 1000, "currency": "اکسیر", "height": 1.0},
+	"Bush": {"name": "بوته‌ی گز", "size": 2, "weight": 10, "cost": 250, "currency": "اکسیر", "height": 1.1},
+	"SmallTree": {"name": "سرو", "size": 2, "weight": 20, "cost": 2000, "currency": "اکسیر", "height": 3.0},
+	"MediumTree": {"name": "چنار جوان", "size": 3, "weight": 5, "cost": 7500, "currency": "اکسیر", "height": 3.4},
+	"LargeTree": {"name": "چنار کهنسال", "size": 3, "weight": 5, "cost": 10000, "currency": "اکسیر", "height": 4.2},
+	"SmallRock": {"name": "تخته‌سنگ کوچک", "size": 2, "weight": 0, "cost": 500, "currency": "زر", "height": 1.0},
+	"RockPillar": {"name": "ستون سنگی", "size": 2, "weight": 0, "cost": 10000, "currency": "زر", "height": 2.0},
+	"LargeRock": {"name": "تخته‌سنگ بزرگ", "size": 3, "weight": 0, "cost": 20000, "currency": "زر", "height": 1.8},
+	"GemBox": {"name": "صندوقچه‌ی گوهر", "size": 2, "weight": 0, "cost": 1000, "currency": "اکسیر", "height": 1.3}
+}
+
+# Cell range of the whole 50x50 area (field + 3-cell border): -3 .. 46.
+# Obstacles may sit anywhere in it; buildings only in 0 .. 43.
+const OBSTACLE_LIMIT: int = 45
+const START_OBSTACLES: int = 40
+# Small vegetation chosen by weight for the start layout.
+const START_VEGETATION = ["Mushroom", "TrunkA", "TrunkB", "FallenTrunk", "Bush", "SmallTree"]
+
+var obstacles: Array[Dictionary] = []
+var obstacle_cells: Dictionary = {}
+var obstacle_serial: int = 0
+var shared_materials: Dictionary = {}
+var press_obstacle: bool = false
+
 var occupied_cells: Dictionary = {}
 var placed_buildings: Array[Dictionary] = []
 var building_serial: int = 0
@@ -107,6 +138,7 @@ func _ready() -> void:
 	_build_scenery()
 	_build_marker()
 	_place_starting_village()
+	_spawn_start_obstacles()
 	_build_camera()
 	_build_hud()
 
@@ -124,6 +156,8 @@ func _can_place_ignoring(building_type: String, origin: Vector2i, ignore_id: Str
 		for x in range(origin.x, origin.x + footprint.x):
 			var cell := Vector2i(x, z)
 			if x < 0 or z < 0 or x >= BOARD_SIZE or z >= BOARD_SIZE:
+				return false
+			if obstacle_cells.has(cell):
 				return false
 			if occupied_cells.has(cell):
 				if String(occupied_cells[cell]) != ignore_id:
@@ -250,18 +284,27 @@ func _clear_selection() -> void:
 	if hud_selected != null:
 		hud_selected.text = ""
 
-# Called by the camera when a finger lands. Returns true if it landed on a building.
+# Called by the camera when a finger lands. Returns true if it landed on a building
+# or an obstacle (the camera then leaves that finger to the game).
 func building_press(screen_pos: Vector2) -> bool:
+	press_obstacle = false
+	drag_id = ""
 	if camera_rig == null:
 		return false
 	var ground: Variant = camera_rig.call("screen_to_ground", screen_pos)
 	if ground == null:
 		return false
 	var point: Vector3 = ground
-	var building_id: String = _building_under_screen_point(screen_pos)
-	if building_id == "":
+	var pick: Dictionary = _pick_under_screen_point(screen_pos)
+	if pick.is_empty():
 		_clear_selection()
 		return false
+	if String(pick["kind"]) == "obstacle":
+		_select_obstacle(String(pick["id"]))
+		press_obstacle = true
+		drag_start_screen = screen_pos
+		return true
+	var building_id: String = String(pick["id"])
 	var data: Dictionary = _find_building(building_id)
 	if data.is_empty():
 		return false
@@ -279,45 +322,27 @@ func building_press(screen_pos: Vector2) -> bool:
 	_select(building_id)
 	return true
 
-# Looks along the view ray from high to low, so the roof of a tall building is hit
-# before the ground behind it.
-func _building_under_screen_point(screen_pos: Vector2) -> String:
-	var ray_origin: Vector3 = camera_rig.call("ray_origin", screen_pos)
-	var ray_direction: Vector3 = camera_rig.call("ray_direction", screen_pos)
-	if absf(ray_direction.y) < 0.0001:
-		return ""
-	var height: float = 6.0
-	while height >= 0.0:
-		var plane := Plane(Vector3.UP, height + 0.1)
-		var hit: Variant = plane.intersects_ray(ray_origin, ray_direction)
-		if hit != null:
-			var hit_point: Vector3 = hit
-			var cell := Vector2i(int(floor(hit_point.x)), int(floor(hit_point.z)))
-			var found_id: String = String(occupied_cells.get(cell, ""))
-			if found_id != "":
-				var data: Dictionary = _find_building(found_id)
-				if not data.is_empty():
-					var type_name: String = String(data["type"])
-					var building_height: float = float(BUILDING_HEIGHTS.get(type_name, 1.2))
-					if height <= building_height:
-						return found_id
-		height -= 0.5
-	return ""
-
-func building_drag(screen_pos: Vector2) -> void:
+# Returns false to hand the finger back to the camera (an obstacle was pressed and the
+# finger started to slide, so the player wants to move the view, not the obstacle).
+func building_drag(screen_pos: Vector2) -> bool:
+	if press_obstacle:
+		if screen_pos.distance_to(drag_start_screen) > 14.0:
+			press_obstacle = false
+			return false
+		return true
 	if drag_id == "" or camera_rig == null:
-		return
+		return true
 	if not drag_moving:
 		if screen_pos.distance_to(drag_start_screen) < 14.0:
-			return
+			return true
 		drag_moving = true
 	var ground: Variant = camera_rig.call("screen_to_ground", screen_pos)
 	if ground == null:
-		return
+		return true
 	var point: Vector3 = ground
 	var data: Dictionary = _find_building(drag_id)
 	if data.is_empty():
-		return
+		return true
 	var footprint: Vector2i = data["footprint"]
 	var center: Vector3 = point + drag_grab_offset
 	var origin := Vector2i(roundi(center.x - float(footprint.x) * 0.5), roundi(center.z - float(footprint.y) * 0.5))
@@ -329,8 +354,10 @@ func building_drag(screen_pos: Vector2) -> void:
 		_set_marker(origin, footprint, Color(0.2, 0.9, 0.3, 0.5))
 	else:
 		_set_marker(origin, footprint, Color(0.95, 0.2, 0.2, 0.5))
+	return true
 
 func building_release(_screen_pos: Vector2) -> void:
+	press_obstacle = false
 	if drag_id == "":
 		return
 	var data: Dictionary = _find_building(drag_id)
@@ -355,333 +382,222 @@ func building_release(_screen_pos: Vector2) -> void:
 	drag_id = ""
 	drag_moving = false
 
-func _build_environment() -> void:
-	var world := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.58, 0.62, 0.59)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.86, 0.78)
-	env.ambient_light_energy = 0.92
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
-	world.environment = env
-	add_child(world)
+# ---------- Obstacle placement ----------
 
-	var sun := DirectionalLight3D.new()
-	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
-	sun.light_color = Color(1.0, 0.91, 0.78)
-	sun.light_energy = 1.10
-	sun.shadow_enabled = true
-	add_child(sun)
+func _shared_mat(color: Color) -> StandardMaterial3D:
+	if shared_materials.has(color):
+		return shared_materials[color]
+	var material := _mat(color, 0.95)
+	shared_materials[color] = material
+	return material
 
-# Flat colored rectangle on the ground (used for ground, border and path).
-func _add_flat(center: Vector3, size: Vector2, color: Color, height: float, node_name: String) -> void:
-	var plane := MeshInstance3D.new()
-	plane.name = node_name
-	var mesh := PlaneMesh.new()
-	mesh.size = size
-	plane.mesh = mesh
-	plane.position = Vector3(center.x, height, center.z)
-	plane.material_override = _mat(color, 1.0)
-	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(plane)
+func _find_obstacle(obstacle_id: String) -> Dictionary:
+	for data in obstacles:
+		if String(data["id"]) == obstacle_id:
+			return data
+	return {}
 
-func _build_landscape() -> void:
-	# A softly mottled earth-and-grass surface replaces the single flat green sheet.
-	var ground := MeshInstance3D.new()
-	ground.name = "ScenicGround"
-	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(170.0, 170.0)
-	ground.mesh = ground_mesh
-	ground.position = FIELD_CENTER
-	var ground_material := _mat(Color(0.88, 0.88, 0.82), 1.0)
-	ground_material.albedo_texture = _make_ground_texture()
-	ground_material.uv1_scale = Vector3(22.0, 1.0, 22.0)
-	ground.material_override = ground_material
-	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(ground)
+func _obstacle_area_free(origin: Vector2i, size: int) -> bool:
+	# The footprint itself and a one-cell buffer around it must be empty.
+	for z in range(origin.y - 1, origin.y + size + 1):
+		for x in range(origin.x - 1, origin.x + size + 1):
+			var cell := Vector2i(x, z)
+			if occupied_cells.has(cell) or obstacle_cells.has(cell):
+				return false
+	return true
 
-	var half_border: float = float(BOARD_SIZE) * 0.5 + float(BORDER_CELLS)
-	var path_width: float = 4.0
-	var outer: float = half_border + path_width
-	var path_color := Color(0.52, 0.48, 0.40)
-	_add_flat(Vector3(22.0, 0.0, 22.0 - half_border - path_width * 0.5), Vector2(outer * 2.0, path_width), path_color, 0.03, "PathNorth")
-	_add_flat(Vector3(22.0, 0.0, 22.0 + half_border + path_width * 0.5), Vector2(outer * 2.0, path_width), path_color, 0.03, "PathSouth")
-	_add_flat(Vector3(22.0 - half_border - path_width * 0.5, 0.0, 22.0), Vector2(path_width, half_border * 2.0), path_color, 0.03, "PathWest")
-	_add_flat(Vector3(22.0 + half_border + path_width * 0.5, 0.0, 22.0), Vector2(path_width, half_border * 2.0), path_color, 0.03, "PathEast")
-	_add_flat(FIELD_CENTER, Vector2(half_border * 2.0, half_border * 2.0), Color(0.31, 0.39, 0.29), 0.06, "BorderGrass")
-
-func _make_ground_texture() -> Texture2D:
-	var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 19371
-	for y in range(256):
-		for x in range(256):
-			var n := rng.randf_range(-0.075, 0.075)
-			var soil := rng.randf()
-			var base: Color
-			if soil > 0.91:
-				base = Color(0.48, 0.40, 0.30)
-			elif soil > 0.70:
-				base = Color(0.53, 0.52, 0.39)
-			else:
-				base = Color(0.43, 0.49, 0.36)
-			image.set_pixel(x, y, Color(clampf(base.r + n, 0.0, 1.0), clampf(base.g + n, 0.0, 1.0), clampf(base.b + n, 0.0, 1.0), 1.0))
-	return ImageTexture.create_from_image(image)
-
-func _build_grid() -> void:
-	var grid_root := Node3D.new()
-	grid_root.name = "BuildGrid_44x44"
-	add_child(grid_root)
-
-	var tile_mesh := PlaneMesh.new()
-	tile_mesh.size = Vector2(0.985, 0.985)
-	var tile_material := StandardMaterial3D.new()
-	tile_material.vertex_color_use_as_albedo = true
-	tile_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tile_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tile_material.roughness = 1.0
-
-	var tiles := MultiMesh.new()
-	grid_tiles_multimesh = tiles
-	tiles.transform_format = MultiMesh.TRANSFORM_3D
-	tiles.use_colors = true
-	tiles.mesh = tile_mesh
-	tiles.instance_count = BOARD_SIZE * BOARD_SIZE
-
-	var index := 0
-	for z in range(BOARD_SIZE):
-		for x in range(BOARD_SIZE):
-			tiles.set_instance_transform(index, Transform3D(Basis.IDENTITY, Vector3(x + 0.5, 0.10, z + 0.5)))
-			tiles.set_instance_color(index, _cell_color(x, z))
-			index += 1
-
-	var tile_instance := MultiMeshInstance3D.new()
-	tile_instance.name = "GridCells"
-	tile_instance.multimesh = tiles
-	tile_instance.material_override = tile_material
-	grid_root.add_child(tile_instance)
-
-	# One MultiMesh holds all grid lines.
-	var line_mesh := BoxMesh.new()
-	line_mesh.size = Vector3.ONE
-	var line_material := _mat(Color(0.28, 0.43, 0.29, 0.82), 1.0, true)
-	var lines := MultiMesh.new()
-	lines.transform_format = MultiMesh.TRANSFORM_3D
-	lines.mesh = line_mesh
-	lines.instance_count = (BOARD_SIZE + 1) * 2
-	var line_index := 0
-	for i in range(BOARD_SIZE + 1):
-		var vertical_basis := Basis.from_scale(Vector3(0.018, 0.008, float(BOARD_SIZE)))
-		lines.set_instance_transform(line_index, Transform3D(vertical_basis, Vector3(float(i), 0.12, BOARD_SIZE * 0.5)))
-		line_index += 1
-	for i in range(BOARD_SIZE + 1):
-		var horizontal_basis := Basis.from_scale(Vector3(float(BOARD_SIZE), 0.008, 0.018))
-		lines.set_instance_transform(line_index, Transform3D(horizontal_basis, Vector3(BOARD_SIZE * 0.5, 0.12, float(i))))
-		line_index += 1
-	var line_instance := MultiMeshInstance3D.new()
-	line_instance.name = "GridLines"
-	line_instance.multimesh = lines
-	line_instance.material_override = line_material
-	grid_root.add_child(line_instance)
-
-func _cell_color(x: int, z: int) -> Color:
-	var cell := Vector2i(x, z)
-	if occupied_cells.has(cell):
-		return Color(0.69, 0.55, 0.34)
-	# Keep the same grid and occupancy rules; only soften the visual tile palette.
-	if (x + z) % 2 == 0:
-		return Color(0.48, 0.55, 0.39)
-	return Color(0.43, 0.50, 0.36)
-
-func _refresh_grid_cell_colors() -> void:
-	if grid_tiles_multimesh == null:
-		return
-	var index := 0
-	for z in range(BOARD_SIZE):
-		for x in range(BOARD_SIZE):
-			grid_tiles_multimesh.set_instance_color(index, _cell_color(x, z))
-			index += 1
-
-func _new_multimesh(mesh: Mesh, count: int) -> MultiMesh:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = count
-	return mm
-
-func _add_multimesh(mm: MultiMesh, node_name: String, material: Material) -> void:
-	var instance := MultiMeshInstance3D.new()
-	instance.name = node_name
-	instance.multimesh = mm
-	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
-
-func _inside_village_visual_zone(x: float, z: float) -> bool:
-	# The complete 44x44 tile field plus its 3-cell non-buildable border.
-	var min_edge: float = -float(BORDER_CELLS)
-	var max_edge: float = float(BOARD_SIZE + BORDER_CELLS)
-	return x >= min_edge and x <= max_edge and z >= min_edge and z <= max_edge
-
-func _inside_lake(x: float, z: float, lakes: Array[Vector3]) -> bool:
-	for lake in lakes:
-		var lake_data: Vector3 = lake
-		var dx: float = (x - lake_data.x) * 0.88
-		var dz: float = (z - lake_data.z) * 1.12
-		var reach: float = lake_data.y + 2.0
-		if dx * dx + dz * dz < reach * reach:
-			return true
+func _spawn_obstacle(type_key: String, rng: RandomNumberGenerator) -> bool:
+	var info: Dictionary = OBSTACLE_TYPES[type_key]
+	var size: int = int(info["size"])
+	var min_cell: int = -BORDER_CELLS
+	var max_cell: int = BOARD_SIZE + BORDER_CELLS - 1
+	for attempt in range(400):
+		var ox: int = rng.randi_range(min_cell, max_cell - size + 1)
+		var oz: int = rng.randi_range(min_cell, max_cell - size + 1)
+		# Obstacles gather more toward the outer edges of the 50x50 area.
+		var edge_distance: int = mini(mini(ox - min_cell, max_cell - (ox + size - 1)), mini(oz - min_cell, max_cell - (oz + size - 1)))
+		if edge_distance > 9 and rng.randf() > 0.3:
+			continue
+		var origin := Vector2i(ox, oz)
+		if not _obstacle_area_free(origin, size):
+			continue
+		obstacle_serial += 1
+		var obstacle_id := "%s_%03d" % [type_key, obstacle_serial]
+		var footprint := Vector2i(size, size)
+		for z in range(oz, oz + size):
+			for x in range(ox, ox + size):
+				obstacle_cells[Vector2i(x, z)] = obstacle_id
+		var variant: float = rng.randf()
+		var visual: Node3D = _create_obstacle_visual(type_key, variant)
+		visual.name = obstacle_id
+		visual.position = _cell_center(origin, footprint, 0.1)
+		visual.rotation_degrees.y = variant * 360.0
+		add_child(visual)
+		obstacles.append({
+			"id": obstacle_id,
+			"type": type_key,
+			"origin": origin,
+			"footprint": footprint,
+			"height": float(info["height"]),
+			"node": visual
+		})
+		return true
 	return false
 
-func _build_scenery() -> void:
-	# Hand-placed water features and procedural woodland beyond the playable village.
+# A new village starts with about 40 obstacles (+1 gem box), spread randomly.
+func _spawn_start_obstacles() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
-	var lakes: Array[Vector3] = [
-		Vector3(-30.0, 7.0, 8.0),
-		Vector3(72.0, 8.0, 40.0),
-		Vector3(32.0, 6.0, -36.0),
-		Vector3(8.0, 5.5, 78.0)
-	]
-	var shore_material := _mat(Color(0.55, 0.49, 0.37), 1.0)
-	var water_material := _mat(Color(0.20, 0.43, 0.49), 0.18)
-	for lake in lakes:
-		var shore := MeshInstance3D.new()
-		var shore_mesh := SphereMesh.new()
-		shore_mesh.radius = 1.0
-		shore_mesh.height = 0.20
-		shore_mesh.radial_segments = 24
-		shore_mesh.rings = 6
-		shore.mesh = shore_mesh
-		shore.scale = Vector3(lake.y + 1.4, 1.0, lake.y + 1.9)
-		shore.position = Vector3(lake.x, 0.08, lake.z)
-		shore.material_override = shore_material
-		shore.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(shore)
-		var water := MeshInstance3D.new()
-		var water_mesh := SphereMesh.new()
-		water_mesh.radius = 1.0
-		water_mesh.height = 0.12
-		water_mesh.radial_segments = 24
-		water_mesh.rings = 6
-		water.mesh = water_mesh
-		water.scale = Vector3(lake.y, 1.0, lake.y * 1.25)
-		water.position = Vector3(lake.x, 0.13, lake.z)
-		water.material_override = water_material
-		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(water)
+	rng.randomize()
+	# Big ones first so they always find room.
+	var plan: Array[String] = ["LargeTree", "MediumTree", "MediumTree", "LargeRock", "RockPillar", "RockPillar"]
+	for i in range(7):
+		plan.append("SmallRock")
+	while plan.size() < START_OBSTACLES:
+		plan.append(_pick_weighted_vegetation(rng))
+	for type_key in plan:
+		_spawn_obstacle(type_key, rng)
+	_spawn_obstacle("GemBox", rng)
 
-	# Broadleaf trees: clustered crowns with varied silhouettes and muted seasonal greens.
-	var tree_data: Array[Vector4] = []
-	for i in range(1900):
-		var x: float = rng.randf_range(-54.0, 98.0)
-		var z: float = rng.randf_range(-54.0, 98.0)
-		var dx: float = absf(x - FIELD_CENTER.x)
-		var dz: float = absf(z - FIELD_CENTER.z)
-		if _inside_village_visual_zone(x, z):
-			continue
-		if dx + dz > 76.0:
-			continue
-		if _inside_lake(x, z, lakes):
-			continue
-		tree_data.append(Vector4(x, z, rng.randf_range(0.75, 1.45), rng.randf()))
+func _pick_weighted_vegetation(rng: RandomNumberGenerator) -> String:
+	var total: int = 0
+	for key in START_VEGETATION:
+		var entry: Dictionary = OBSTACLE_TYPES[key]
+		total += int(entry["weight"])
+	var roll: int = rng.randi_range(1, total)
+	for key in START_VEGETATION:
+		var entry: Dictionary = OBSTACLE_TYPES[key]
+		roll -= int(entry["weight"])
+		if roll <= 0:
+			return String(key)
+	return "Mushroom"
 
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 1.0
-	crown_mesh.height = 1.65
-	crown_mesh.radial_segments = 9
-	crown_mesh.rings = 5
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.10
-	trunk_mesh.bottom_radius = 0.17
-	trunk_mesh.height = 1.0
-	trunk_mesh.radial_segments = 6
-	var crowns := _new_multimesh(crown_mesh, tree_data.size() * 3)
-	var trunks := _new_multimesh(trunk_mesh, tree_data.size())
-	var leaf_palette: Array[Color] = [
-		Color(0.25, 0.38, 0.25), Color(0.34, 0.43, 0.27),
-		Color(0.43, 0.46, 0.29), Color(0.27, 0.42, 0.35),
-		Color(0.48, 0.43, 0.28)
-	]
-	for i in range(tree_data.size()):
-		var d: Vector4 = tree_data[i]
-		var scale_value: float = d.z
-		var tint: Color = leaf_palette[int(d.w * float(leaf_palette.size())) % leaf_palette.size()]
-		var trunk_basis := Basis.from_scale(Vector3(scale_value * 0.72, scale_value, scale_value * 0.72))
-		trunks.set_instance_transform(i, Transform3D(trunk_basis, Vector3(d.x, 0.50 * scale_value, d.y)))
-		trunks.set_instance_color(i, Color(0.34, 0.25, 0.17))
-		for j in range(3):
-			var angle: float = float(j) * TAU / 3.0
-			var offset := Vector3(cos(angle) * 0.43, 1.20 + float(j % 2) * 0.22, sin(angle) * 0.43) * scale_value
-			var crown_basis := Basis.from_scale(Vector3(scale_value * 0.72, scale_value * 0.68, scale_value * 0.72))
-			crowns.set_instance_transform(i * 3 + j, Transform3D(crown_basis, Vector3(d.x, 0.0, d.y) + offset))
-			var shade: float = 0.90 + float(j) * 0.055
-			crowns.set_instance_color(i * 3 + j, Color(tint.r * shade, tint.g * shade, tint.b * shade))
-	var foliage_material := StandardMaterial3D.new()
-	foliage_material.vertex_color_use_as_albedo = true
-	foliage_material.roughness = 1.0
-	_add_multimesh(crowns, "BroadleafCanopies", foliage_material)
-	_add_multimesh(trunks, "TreeTrunks", foliage_material)
+func _count_obstacles_without_gem_box() -> int:
+	var total: int = 0
+	for data in obstacles:
+		if String(data["type"]) != "GemBox":
+			total += 1
+	return total
 
-	# Low shrubs and scattered stones break up the empty spaces between trees.
-	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 1.0
-	shrub_mesh.height = 0.75
-	shrub_mesh.radial_segments = 8
-	shrub_mesh.rings = 4
-	var shrub_count := 420
-	var shrubs := _new_multimesh(shrub_mesh, shrub_count)
-	var rocks := _new_multimesh(shrub_mesh, 180)
-	for i in range(shrub_count):
-		var x: float = rng.randf_range(-52.0, 96.0)
-		var z: float = rng.randf_range(-52.0, 96.0)
-		var dx: float = absf(x - FIELD_CENTER.x)
-		var dz: float = absf(z - FIELD_CENTER.z)
-		if _inside_village_visual_zone(x, z) or _inside_lake(x, z, lakes) or dx + dz < 42.0:
-			shrubs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0)))
-			continue
-		var size_value: float = rng.randf_range(0.35, 0.75)
-		shrubs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size_value, size_value * 0.65, size_value)), Vector3(x, 0.28, z)))
-		shrubs.set_instance_color(i, leaf_palette[rng.randi_range(0, leaf_palette.size() - 1)])
-	for i in range(180):
-		var x: float = rng.randf_range(-52.0, 96.0)
-		var z: float = rng.randf_range(-52.0, 96.0)
-		if _inside_village_visual_zone(x, z) or _inside_lake(x, z, lakes):
-			rocks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, -100.0, 0.0)))
-			continue
-		var size_value: float = rng.randf_range(0.35, 1.0)
-		rocks.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(size_value, size_value * 0.55, size_value * 0.8)), Vector3(x, 0.20, z)))
-		rocks.set_instance_color(i, Color(0.43, 0.42, 0.38) * rng.randf_range(0.82, 1.12))
-	var rock_material := StandardMaterial3D.new()
-	rock_material.vertex_color_use_as_albedo = true
-	rock_material.roughness = 1.0
-	_add_multimesh(shrubs, "WoodlandShrubs", foliage_material)
-	_add_multimesh(rocks, "ScatteredStones", rock_material)
+func _select_obstacle(obstacle_id: String) -> void:
+	selected_id = obstacle_id
+	var data: Dictionary = _find_obstacle(obstacle_id)
+	if data.is_empty():
+		return
+	var origin: Vector2i = data["origin"]
+	var footprint: Vector2i = data["footprint"]
+	_set_marker(origin, footprint, Color(1.0, 0.9, 0.3, 0.45))
+	var info: Dictionary = OBSTACLE_TYPES[String(data["type"])]
+	if hud_selected != null:
+		hud_selected.text = "%s  •  %d × %d  •  پاک‌سازی: %d %s" % [String(info["name"]), footprint.x, footprint.y, int(info["cost"]), String(info["currency"])]
 
-	# Distant low ridges create a natural horizon rather than a ring of identical mounds.
-	var hill_mesh := SphereMesh.new()
-	hill_mesh.radius = 1.0
-	hill_mesh.height = 2.0
-	hill_mesh.radial_segments = 12
-	hill_mesh.rings = 6
-	var hills := _new_multimesh(hill_mesh, 30)
-	for i in range(30):
-		var angle: float = TAU * float(i) / 30.0 + rng.randf_range(-0.10, 0.10)
-		var distance: float = rng.randf_range(61.0, 79.0)
-		var radius: float = rng.randf_range(5.0, 10.0)
-		var x: float = FIELD_CENTER.x + cos(angle) * distance
-		var z: float = FIELD_CENTER.z + sin(angle) * distance
-		var hill_basis := Basis.from_scale(Vector3(radius * 1.8, radius * 0.55, radius))
-		hills.set_instance_transform(i, Transform3D(hill_basis, Vector3(x, 0.0, z)))
-		hills.set_instance_color(i, Color(0.34, 0.39, 0.31) * rng.randf_range(0.9, 1.08))
-	var hill_material := StandardMaterial3D.new()
-	hill_material.vertex_color_use_as_albedo = true
-	hill_material.roughness = 1.0
-	_add_multimesh(hills, "DistantRidges", hill_material)
+# Finds what is under a screen point (a building or an obstacle). The view ray is checked
+# from high to low, so the roof of a tall thing is hit before the ground behind it.
+func _pick_under_screen_point(screen_pos: Vector2) -> Dictionary:
+	var ray_origin: Vector3 = camera_rig.call("ray_origin", screen_pos)
+	var ray_direction: Vector3 = camera_rig.call("ray_direction", screen_pos)
+	if absf(ray_direction.y) < 0.0001:
+		return {}
+	var height: float = 6.0
+	while height >= 0.0:
+		var plane := Plane(Vector3.UP, height + 0.1)
+		var hit: Variant = plane.intersects_ray(ray_origin, ray_direction)
+		if hit != null:
+			var hit_point: Vector3 = hit
+			var cell := Vector2i(int(floor(hit_point.x)), int(floor(hit_point.z)))
+			var found_id: String = String(occupied_cells.get(cell, ""))
+			if found_id != "":
+				var data: Dictionary = _find_building(found_id)
+				if not data.is_empty():
+					var type_name: String = String(data["type"])
+					var building_height: float = float(BUILDING_HEIGHTS.get(type_name, 1.2))
+					if height <= building_height:
+						return {"kind": "building", "id": found_id}
+			var obstacle_id: String = String(obstacle_cells.get(cell, ""))
+			if obstacle_id != "":
+				var obstacle: Dictionary = _find_obstacle(obstacle_id)
+				if not obstacle.is_empty():
+					if height <= float(obstacle["height"]):
+						return {"kind": "obstacle", "id": obstacle_id}
+		height -= 0.5
+	return {}
+
+# ---------- Obstacle models (simple shapes; final art comes later) ----------
+
+func _create_obstacle_visual(type_key: String, variant: float) -> Node3D:
+	var root := Node3D.new()
+	var bark := _shared_mat(Color(0.36, 0.26, 0.17))
+	var wood_light := _shared_mat(Color(0.62, 0.50, 0.34))
+	var leaf := _shared_mat(Color(0.28, 0.42, 0.26 + 0.08 * variant))
+	var leaf_dark := _shared_mat(Color(0.16, 0.30, 0.20))
+	var leaf_light := _shared_mat(Color(0.40 + 0.06 * variant, 0.50, 0.28))
+	var stone := _shared_mat(Color(0.50 + 0.08 * variant, 0.49 + 0.06 * variant, 0.45))
+	var stone_dark := _shared_mat(Color(0.38, 0.37, 0.34))
+	match type_key:
+		"Mushroom":
+			var stem := _shared_mat(Color(0.86, 0.80, 0.68))
+			_add_cylinder(root, 0.16, 0.20, 0.7, Vector3(-0.2, 0.35, -0.1), stem, 8)
+			_add_sphere(root, 0.62, 0.66, Vector3(-0.2, 0.82, -0.1), _shared_mat(Color(0.76, 0.30, 0.26)))
+			_add_cylinder(root, 0.12, 0.16, 0.45, Vector3(0.5, 0.22, 0.35), stem, 8)
+			_add_sphere(root, 0.34, 0.36, Vector3(0.5, 0.5, 0.35), _shared_mat(Color(0.82, 0.42, 0.30)))
+		"TrunkA":
+			_add_cylinder(root, 0.50, 0.62, 1.1, Vector3(0.0, 0.55, 0.0), bark, 10)
+			_add_cylinder(root, 0.46, 0.46, 0.06, Vector3(0.0, 1.12, 0.0), wood_light, 10)
+			_add_box(root, Vector3(0.5, 0.25, 0.3), Vector3(0.6, 0.12, 0.2), bark)
+		"TrunkB":
+			_add_cylinder(root, 0.38, 0.55, 1.7, Vector3(0.0, 0.85, 0.0), bark, 10)
+			_add_cylinder(root, 0.18, 0.30, 0.6, Vector3(0.18, 1.95, 0.0), bark, 8)
+			_add_cylinder(root, 0.16, 0.16, 0.05, Vector3(0.18, 2.26, 0.0), wood_light, 8)
+		"FallenTrunk":
+			var log := MeshInstance3D.new()
+			var log_mesh := CylinderMesh.new()
+			log_mesh.top_radius = 0.40
+			log_mesh.bottom_radius = 0.46
+			log_mesh.height = 1.8
+			log_mesh.radial_segments = 10
+			log.mesh = log_mesh
+			log.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+			log.position = Vector3(0.0, 0.46, 0.0)
+			log.material_override = bark
+			root.add_child(log)
+			_add_cylinder(root, 0.30, 0.30, 0.05, Vector3(0.92, 0.46, 0.0), wood_light, 8)
+		"Bush":
+			_add_sphere(root, 0.55, 0.9, Vector3(-0.3, 0.45, -0.1), leaf)
+			_add_sphere(root, 0.5, 0.8, Vector3(0.35, 0.4, 0.2), leaf_light)
+			_add_sphere(root, 0.4, 0.7, Vector3(0.0, 0.35, 0.55), leaf)
+		"SmallTree":
+			_add_cylinder(root, 0.10, 0.14, 0.6, Vector3(0.0, 0.3, 0.0), bark, 6)
+			_add_cylinder(root, 0.02, 0.62, 2.4, Vector3(0.0, 1.7, 0.0), leaf_dark, 8)
+		"MediumTree":
+			_add_cylinder(root, 0.20, 0.30, 1.4, Vector3(0.0, 0.7, 0.0), bark, 8)
+			_add_sphere(root, 0.95, 1.5, Vector3(0.0, 1.95, 0.0), leaf)
+			_add_sphere(root, 0.7, 1.2, Vector3(0.55, 2.45, 0.2), leaf_light)
+			_add_sphere(root, 0.65, 1.1, Vector3(-0.5, 2.3, -0.3), leaf)
+		"LargeTree":
+			_add_cylinder(root, 0.30, 0.45, 1.9, Vector3(0.0, 0.95, 0.0), bark, 10)
+			_add_sphere(root, 1.15, 1.8, Vector3(0.0, 2.7, 0.0), leaf)
+			_add_sphere(root, 0.95, 1.5, Vector3(0.8, 2.3, 0.3), leaf_light)
+			_add_sphere(root, 0.9, 1.4, Vector3(-0.75, 2.4, -0.4), leaf)
+			_add_sphere(root, 0.8, 1.3, Vector3(0.1, 3.3, -0.4), leaf_light)
+			_add_sphere(root, 0.75, 1.2, Vector3(-0.3, 2.1, 0.9), leaf)
+		"SmallRock":
+			_add_sphere(root, 0.7, 0.9, Vector3(-0.2, 0.4, -0.1), stone)
+			_add_sphere(root, 0.5, 0.6, Vector3(0.5, 0.25, 0.4), stone_dark)
+			_add_sphere(root, 0.35, 0.45, Vector3(0.3, 0.2, -0.6), stone)
+		"RockPillar":
+			_add_box(root, Vector3(0.9, 1.8, 0.8), Vector3(0.0, 0.9, 0.0), stone)
+			_add_box(root, Vector3(0.7, 0.9, 0.6), Vector3(0.1, 2.0, 0.05), stone_dark)
+			_add_box(root, Vector3(0.6, 0.5, 0.5), Vector3(-0.55, 0.25, 0.4), stone)
+		"LargeRock":
+			_add_sphere(root, 1.25, 1.6, Vector3(0.0, 0.75, 0.0), stone)
+			_add_sphere(root, 0.9, 1.1, Vector3(0.95, 0.5, 0.55), stone_dark)
+			_add_sphere(root, 0.8, 1.0, Vector3(-0.85, 0.45, -0.55), stone)
+		"GemBox":
+			_add_box(root, Vector3(1.2, 0.7, 0.9), Vector3(0.0, 0.35, 0.0), _shared_mat(Color(0.45, 0.30, 0.18)))
+			_add_box(root, Vector3(1.26, 0.18, 0.96), Vector3(0.0, 0.78, 0.0), _shared_mat(Color(0.92, 0.70, 0.25)))
+			_add_sphere(root, 0.26, 0.5, Vector3(0.0, 1.05, 0.0), _shared_mat(Color(0.20, 0.85, 0.90)))
+	return root
+
+# ---------- Building visuals (simple procedural models, replaced by final art later) ----------
 
 func _create_building_visual(building_type: String) -> Node3D:
 	match building_type:
@@ -899,7 +815,7 @@ func _build_hud() -> void:
 	layer.add_child(title)
 
 	var info := Label.new()
-	info.text = "ارگ مرکزی سطح ۱  •  زمین ۴۴ × ۴۴"
+	info.text = "ارگ مرکزی سطح ۱  •  زمین ۴۴ × ۴۴  •  موانع: %d از %d" % [_count_obstacles_without_gem_box(), OBSTACLE_LIMIT]
 	info.position = Vector2(20.0, 47.0)
 	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", Color(0.94, 0.97, 0.88))
@@ -912,7 +828,7 @@ func _build_hud() -> void:
 	layer.add_child(hud_selected)
 
 	var controls := Label.new()
-	controls.text = "کشیدن روی ساختمان: جابه‌جایی  •  کشیدن روی زمین: دوربین  •  دو انگشت: زوم"
+	controls.text = "لمس ساختمان یا مانع: اطلاعات  •  کشیدن ساختمان: جابه‌جایی  •  کشیدن زمین: دوربین  •  دو انگشت: زوم"
 	controls.anchor_left = 0.0
 	controls.anchor_right = 1.0
 	controls.anchor_top = 1.0
