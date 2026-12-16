@@ -27,6 +27,7 @@ const MAX_FLICK_SPEED := 140.0
 # building_drag(pos), building_release(pos).
 var claim_handler: Object = null
 var claimed_index: int = -1
+var ui_touch_indices: Dictionary = {}
 
 var camera: Camera3D
 var ground_plane := Plane(Vector3.UP, 0.0)
@@ -109,6 +110,10 @@ func _input(event: InputEvent) -> void:
 
 func _on_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
+		# A UI press belongs to Godot Controls; never let the camera consume it.
+		if claim_handler != null and claim_handler.has_method("is_ui_touch") and bool(claim_handler.call("is_ui_touch", event.position)):
+			ui_touch_indices[event.index] = true
+			return
 		if claimed_index >= 0:
 			return
 		if touch_points.is_empty() and claim_handler != null:
@@ -126,6 +131,9 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 			pinch_distance = a.distance_to(b)
 			pinch_midpoint = (a + b) * 0.5
 	else:
+		if ui_touch_indices.has(event.index):
+			ui_touch_indices.erase(event.index)
+			return
 		if event.index == claimed_index:
 			claimed_index = -1
 			if claim_handler != null:
@@ -142,6 +150,8 @@ func _on_touch(event: InputEventScreenTouch) -> void:
 				inertia_velocity = Vector3.ZERO
 
 func _on_drag(event: InputEventScreenDrag) -> void:
+	if ui_touch_indices.has(event.index):
+		return
 	if claimed_index >= 0:
 		if event.index == claimed_index and claim_handler != null:
 			var keep_claim: bool = claim_handler.call("building_drag", event.position)
@@ -157,8 +167,10 @@ func _on_drag(event: InputEventScreenDrag) -> void:
 		_drag_world(event.position - event.relative, event.position)
 
 func _on_mouse_button(event: InputEventMouseButton) -> void:
-	# Touches also create emulated mouse events; ignore those to avoid double moves.
+	# Touches also create emulated mouse events; the GUI receives those itself.
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if claim_handler != null and claim_handler.has_method("is_ui_touch") and bool(claim_handler.call("is_ui_touch", event.position)):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		mouse_dragging = event.pressed
@@ -173,6 +185,8 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 
 func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if claim_handler != null and claim_handler.has_method("is_ui_touch") and bool(claim_handler.call("is_ui_touch", event.position)):
 		return
 	if mouse_dragging:
 		_drag_world(event.position - event.relative, event.position)
