@@ -422,7 +422,7 @@ func _open_campaign() -> void:
 
 func _close_campaign() -> void:
 	campaign_panel.visible = false
-	tutorial_panel.visible = tutorial_step < 5
+	tutorial_panel.visible = tutorial_step < 11
 
 func _on_level_pressed(level: int) -> void:
 	if tutorial_step == 8 and level == 1:
