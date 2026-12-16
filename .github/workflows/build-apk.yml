@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [main, stage1-playable-village]
+    branches: [main, stage1-playable-village, "stage2-*"]
   workflow_dispatch:
 
 permissions:
@@ -43,8 +43,33 @@ jobs:
           export/android/shutdown_adb_on_exit = true
           EOF
 
-      - name: Import project
-        run: godot --headless --path . --editor --import
+      - name: Validate scripts individually
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --check-only --script scripts/raid_controller.gd 2>&1 | tee raid-script-check.log
+          godot --headless --path . --check-only --script scripts/stage1_systems.gd 2>&1 | tee systems-script-check.log
+          godot --headless --path . --check-only --script scripts/main.gd 2>&1 | tee main-script-check.log
+
+      - name: Import and validate GDScript
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --editor --import 2>&1 | tee godot-import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" godot-import.log; then
+            echo "Godot reported a script parse/load error; refusing to package a broken APK."
+            exit 1
+          fi
+
+      - name: Smoke-test main scene
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path . --quit-after 3 2>&1 | tee godot-runtime.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Invalid call|Invalid access" godot-runtime.log; then
+            echo "Godot reported a runtime error while starting the main scene."
+            exit 1
+          fi
 
       - name: Export APK
         run: |
