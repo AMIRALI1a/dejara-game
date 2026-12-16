@@ -431,6 +431,8 @@ func _clear_selection() -> void:
 		marker.visible = false
 	if hud_selected != null:
 		hud_selected.text = ""
+	if stage1_systems != null:
+		stage1_systems.on_selection_cleared()
 
 # Called by the camera when a finger lands. Returns true if it landed on a building
 # or an obstacle (the camera then leaves that finger to the game).
