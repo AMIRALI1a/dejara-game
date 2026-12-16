@@ -162,6 +162,7 @@ func _build_hud() -> void:
 	tutorial_arrow.add_theme_color_override("font_color", Color(1.0, 0.82, 0.18))
 	tutorial_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tutorial_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial_arrow.z_index = 100
 	hud.add_child(tutorial_arrow)
 	tutorial_arrow.visible = false
 
@@ -492,7 +493,7 @@ func _on_battle_finished(stars: int, percent: int, core_is_destroyed: bool) -> v
 	if not finish_button.pressed.is_connected(_return_to_village):
 		finish_button.pressed.connect(_return_to_village)
 	message_label.text = "برای ادامه، به دهکده برگرد."
-	if tutorial_step == 10 and stars > 0:
+	if tutorial_step == 10:
 		tutorial_step = 11
 		_update_tutorial()
 	_refresh_hud()
@@ -527,6 +528,7 @@ func _save_game() -> void:
 	config.set_value("village", "elixir_pending", elixir_pending)
 	config.set_value("army", "troop_count", troop_count)
 	config.set_value("tutorial", "step", tutorial_step)
+	config.set_value("tutorial", "version", 2)
 	config.set_value("campaign", "stars", campaign_stars)
 	config.set_value("campaign", "rewarded", rewarded_levels)
 	config.save(SAVE_PATH)
@@ -542,7 +544,10 @@ func _load_game() -> void:
 	gold_pending = int(config.get_value("village", "gold_pending", gold_pending))
 	elixir_pending = int(config.get_value("village", "elixir_pending", elixir_pending))
 	troop_count = int(config.get_value("army", "troop_count", troop_count))
+	var tutorial_version: int = int(config.get_value("tutorial", "version", 0))
 	tutorial_step = int(config.get_value("tutorial", "step", tutorial_step))
+	if tutorial_version < 2:
+		tutorial_step = 0
 	var saved_stars: Array = config.get_value("campaign", "stars", campaign_stars)
 	var saved_rewards: Array = config.get_value("campaign", "rewarded", rewarded_levels)
 	for i in range(mini(3, saved_stars.size())):
