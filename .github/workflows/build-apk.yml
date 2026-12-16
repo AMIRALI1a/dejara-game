@@ -43,6 +43,14 @@ jobs:
           export/android/shutdown_adb_on_exit = true
           EOF
 
+      - name: Validate scripts individually
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --check-only --script scripts/raid_controller.gd 2>&1 | tee raid-script-check.log
+          godot --headless --path . --check-only --script scripts/stage1_systems.gd 2>&1 | tee systems-script-check.log
+          godot --headless --path . --check-only --script scripts/main.gd 2>&1 | tee main-script-check.log
+
       - name: Import and validate GDScript
         shell: bash
         run: |
