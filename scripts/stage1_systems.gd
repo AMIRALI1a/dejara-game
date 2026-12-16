@@ -309,15 +309,15 @@ func _on_collect_pressed() -> void:
 		gold += amount
 		gold_pending -= amount
 		message_label.text = "%d زر به خزانه منتقل شد." % amount
-		if tutorial_step == 4:
-			tutorial_step = 5
+		if tutorial_step == 2:
+			tutorial_step = 3
 	elif selected_building_type == "ElixirCollector":
 		var amount: int = mini(elixir_pending, 1000 - elixir)
 		elixir += amount
 		elixir_pending -= amount
 		message_label.text = "%d اکسیر به انبار منتقل شد." % amount
-		if tutorial_step == 2:
-			tutorial_step = 3
+		if tutorial_step == 4:
+			tutorial_step = 5
 	_refresh_hud()
 	_update_tutorial()
 	_save_game()
