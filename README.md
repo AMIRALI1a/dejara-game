@@ -28,7 +28,7 @@ These footprints are initial placement rules, not a claim that Supercell publish
 ## Camera and touch
 - Orthographic projection; fixed azimuth/elevation (no free rotation).
 - Zoom-to-fit is recalculated from viewport aspect ratio so portrait/landscape windows do not use the same fixed zoom value.
-- At maximum zoom-out the camera locks to the center of the 44 × 44 map.
+- At maximum zoom-out the camera locks to the center of the 50 × 50 field.
 - Zooming in unlocks panning; panning is clamped to the surrounding scenic world.
 - One-finger drag is inverted per the requested control scheme:
   - finger moves up → camera/view moves down (world appears to move down);
@@ -37,10 +37,10 @@ These footprints are initial placement rules, not a claim that Supercell publish
 - Touch drag uses `InputEventScreenDrag.screen_relative` for resolution-independent physical-pixel deltas.
 
 ## Performance
-- 1,600 ground cells render through one MultiMesh.
-- Grid lines render through one MultiMesh.
+- 2,500 ground cells (50 × 50) render through one MultiMesh.
+- The ground tiles render through one MultiMesh.
 - Ground-cell colors are unshaded to avoid the black-ground issue discovered in the first prototype.
-- Small stylized environment, limited shadow distance and no high-cost post-processing.
+- Small stylized environment, dynamic shadows disabled and no high-cost post-processing.
 
 ## Current implementation boundary
 This prototype implements a 44×44 buildable occupancy area inside a 50×50 field, a three-cell obstacle border, a stone perimeter path, distant scenery, and camera/touch behavior. It reserves the Citadel at cells (18,18) through (21,21), exactly 4×4 cells. The placement-validation API is ready for future building selection/ghost UI; full interactive drag-to-place, rotation, wall drawing, range overlays, saving, battle rules and polished final art are not yet implemented.
@@ -59,7 +59,7 @@ This prototype implements a 44×44 buildable occupancy area inside a 50×50 fiel
 - Godot Camera3D ray projection for ground-plane anchoring: https://docs.godotengine.org/en/stable/classes/class_camera3d.html
 
 ## Test checklist
-1. Confirm all 44 × 44 cells are visible and countable at high zoom.
+1. Confirm all 44 × 44 buildable cells and the 3-cell border are visible at high zoom.
 2. Confirm Citadel footprint occupies the 4 × 4 cells from (18,18) through (21,21).
 3. Confirm an attempted building at an occupied cell is rejected.
 4. Confirm a 3 × 3 building fits in empty cells and is rejected if any occupied cell overlaps.
@@ -67,7 +67,9 @@ This prototype implements a 44×44 buildable occupancy area inside a 50×50 fiel
 6. On phone: pinch with a fixed midpoint and verify the same terrain feature remains under the midpoint.
 7. At maximum zoom-out, verify panning is locked and map is centered.
 8. Zoom in and pan to every edge; no empty void should appear beyond the scenic bounds.
-9. Verify on the target Android device; no real-device test has been performed by the authoring environment.
+9. Confirm the 50 × 50 field, stone perimeter road, and distant scenery render with no blue background.
+10. Verify obstacle spacing, selection details, and shadow-free visuals.
+11. Verify on the target Android device; no real-device test has been performed by the authoring environment.
 
 
 ## World and obstacles
