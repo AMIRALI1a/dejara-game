@@ -100,7 +100,7 @@ The GitHub Actions workflow exports a debug APK for arm64 Android. The APK must 
 
 
 ## Stage 2: contextual HUD and guided first-session tutorial
-- The village HUD is arranged into fixed screen zones for player profile, stacked resources, side utilities, battle entry and build entry; the central area remains available for the village.
+- The village HUD is arranged into fixed screen zones for player profile, stacked resources, the available side actions (guide and army), and battle entry; the central area remains available for the village. Store, messaging and construction controls are omitted because those systems are not implemented yet.
 - Selecting a building opens a contextual panel. The panel only exposes actions supported by the current Citadel 1 implementation: resource collection for the Gold Mine and Elixir Collector, and Arvan Warrior training for the Barracks.
 - No upgrade button is shown for the Citadel 1 Barracks or other buildings because building upgrades are not implemented in this stage. Locked or unimplemented features are described honestly rather than presented as working controls.
 - Selecting empty ground hides the contextual panel. Selecting an obstacle shows its information and states that obstacle removal is not yet available.
