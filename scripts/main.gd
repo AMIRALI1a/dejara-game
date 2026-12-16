@@ -142,6 +142,135 @@ func _ready() -> void:
 	_build_camera()
 	_build_hud()
 
+
+# ---------- World setup: environment, 50x50 ground and build grid ----------
+
+func _build_environment() -> void:
+	var world := WorldEnvironment.new()
+	world.name = "WorldEnvironment"
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.48, 0.60, 0.48)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.82, 0.88, 0.76)
+	environment.ambient_light_energy = 0.85
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world.environment = environment
+	add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "SoftDaylight"
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
+	sun.light_color = Color(1.0, 0.93, 0.78)
+	sun.light_energy = 0.9
+	sun.shadow_enabled = false
+	add_child(sun)
+
+
+func _build_landscape() -> void:
+	# A broad ground plane prevents the camera from ever showing the blue clear-color.
+	var distant_ground := _mat(Color(0.25, 0.36, 0.27), 1.0, true)
+	_add_box(self, Vector3(180.0, 0.20, 180.0), Vector3(22.0, -0.30, 22.0), distant_ground)
+
+	# The playable field plus its three-cell obstacle border is exactly 50x50.
+	var field_ground := _mat(Color(0.43, 0.51, 0.34), 1.0, true)
+	_add_box(self, Vector3(50.0, 0.16, 50.0), Vector3(22.0, -0.10, 22.0), field_ground)
+
+
+func _build_grid() -> void:
+	var total_cells: int = BOARD_SIZE + BORDER_CELLS * 2
+	var tile_mesh := PlaneMesh.new()
+	tile_mesh.size = Vector2(0.94, 0.94)
+	var tile_material := StandardMaterial3D.new()
+	tile_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tile_material.vertex_color_use_as_albedo = true
+	tile_material.roughness = 1.0
+	tile_mesh.material = tile_material
+
+	grid_tiles_multimesh = MultiMesh.new()
+	grid_tiles_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	grid_tiles_multimesh.use_colors = true
+	grid_tiles_multimesh.mesh = tile_mesh
+	grid_tiles_multimesh.instance_count = total_cells * total_cells
+
+	var index: int = 0
+	for z in range(-BORDER_CELLS, BOARD_SIZE + BORDER_CELLS):
+		for x in range(-BORDER_CELLS, BOARD_SIZE + BORDER_CELLS):
+			var center := Vector3(float(x) + 0.5, 0.002, float(z) + 0.5)
+			grid_tiles_multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, center))
+			index += 1
+
+	var tiles := MultiMeshInstance3D.new()
+	tiles.name = "GroundGrid50x50"
+	tiles.multimesh = grid_tiles_multimesh
+	tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tiles)
+	_refresh_grid_cell_colors()
+
+
+func _refresh_grid_cell_colors() -> void:
+	if grid_tiles_multimesh == null:
+		return
+	var total_cells: int = BOARD_SIZE + BORDER_CELLS * 2
+	var index: int = 0
+	for z in range(-BORDER_CELLS, BOARD_SIZE + BORDER_CELLS):
+		for x in range(-BORDER_CELLS, BOARD_SIZE + BORDER_CELLS):
+			var color := Color(0.34, 0.43, 0.31)
+			if x >= 0 and x < BOARD_SIZE and z >= 0 and z < BOARD_SIZE:
+				color = Color(0.51, 0.59, 0.39)
+				if occupied_cells.has(Vector2i(x, z)):
+					color = Color(0.44, 0.52, 0.35)
+			grid_tiles_multimesh.set_instance_color(index, color)
+			index += 1
+
+
+func _build_scenery() -> void:
+	# A stone path sits outside the 50x50 field; obstacle placement cannot overlap it.
+	var road_material := _mat(Color(0.55, 0.54, 0.46), 1.0, true)
+	var road_edge_material := _mat(Color(0.36, 0.39, 0.33), 1.0, true)
+	_add_box(self, Vector3(2.5, 0.14, 58.0), Vector3(-6.0, -0.005, 22.0), road_material)
+	_add_box(self, Vector3(2.5, 0.14, 58.0), Vector3(50.0, -0.005, 22.0), road_material)
+	_add_box(self, Vector3(58.0, 0.14, 2.5), Vector3(22.0, -0.005, -6.0), road_material)
+	_add_box(self, Vector3(58.0, 0.14, 2.5), Vector3(22.0, -0.005, 50.0), road_material)
+
+	# Thin dark stone joints make the road readable without placing props on it.
+	for offset in range(-6, 51, 6):
+		_add_box(self, Vector3(0.07, 0.145, 2.5), Vector3(float(offset), 0.0, -6.0), road_edge_material)
+		_add_box(self, Vector3(0.07, 0.145, 2.5), Vector3(float(offset), 0.0, 50.0), road_edge_material)
+
+	# Scenic props begin at least 12 cells beyond the outer edge of the field.
+	# South and east receive extra landmarks, as requested.
+	var scenic_items: Array[Dictionary] = [
+		{"type": "LargeTree", "position": Vector3(-16.0, 0.0, -15.0)},
+		{"type": "MediumTree", "position": Vector3(4.0, 0.0, -17.0)},
+		{"type": "LargeRock", "position": Vector3(27.0, 0.0, -16.0)},
+		{"type": "LargeTree", "position": Vector3(59.0, 0.0, -14.0)},
+		{"type": "MediumTree", "position": Vector3(-17.0, 0.0, 10.0)},
+		{"type": "LargeRock", "position": Vector3(-17.0, 0.0, 38.0)},
+		{"type": "LargeTree", "position": Vector3(60.0, 0.0, 7.0)},
+		{"type": "MediumTree", "position": Vector3(61.0, 0.0, 25.0)},
+		{"type": "LargeTree", "position": Vector3(60.0, 0.0, 43.0)},
+		{"type": "LargeTree", "position": Vector3(-14.0, 0.0, 60.0)},
+		{"type": "MediumTree", "position": Vector3(5.0, 0.0, 61.0)},
+		{"type": "LargeRock", "position": Vector3(25.0, 0.0, 61.0)},
+		{"type": "LargeTree", "position": Vector3(43.0, 0.0, 60.0)},
+		{"type": "LargeTree", "position": Vector3(60.0, 0.0, 59.0)}
+	]
+	for item in scenic_items:
+		var scenic: Node3D = _create_obstacle_visual(String(item["type"]), 0.35)
+		scenic.name = "Scenery_" + String(item["type"])
+		scenic.position = item["position"]
+		_disable_shadows_recursive(scenic)
+		add_child(scenic)
+
+
+func _disable_shadows_recursive(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_disable_shadows_recursive(child)
+
+
 # Public placement API. A build menu can call can_place_building()
 # before showing a green/red placement ghost, then try_place_building().
 # Only cells 0..43 are buildable; the 3-cell border around them is not.
@@ -220,6 +349,7 @@ func _reserve_building(building_type: String, origin: Vector2i) -> bool:
 		for x in range(origin.x, origin.x + footprint.x):
 			occupied_cells[Vector2i(x, z)] = building_id
 	var visual: Node3D = _create_building_visual(building_type)
+	_disable_shadows_recursive(visual)
 	visual.name = building_id
 	visual.position = _cell_center(origin, footprint, 0.1)
 	add_child(visual)
@@ -429,6 +559,7 @@ func _spawn_obstacle(type_key: String, rng: RandomNumberGenerator) -> bool:
 				obstacle_cells[Vector2i(x, z)] = obstacle_id
 		var variant: float = rng.randf()
 		var visual: Node3D = _create_obstacle_visual(type_key, variant)
+		_disable_shadows_recursive(visual)
 		visual.name = obstacle_id
 		visual.position = _cell_center(origin, footprint, 0.1)
 		visual.rotation_degrees.y = variant * 360.0
