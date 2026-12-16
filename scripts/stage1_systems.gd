@@ -98,14 +98,9 @@ func _build_hud() -> void:
 	var left_menu := _panel(hud, "SocialMenu", Vector2(0.015, 0.30), Vector2(0.15, 0.68))
 	var left_box := VBoxContainer.new()
 	left_menu.add_child(left_box)
-	left_box.add_child(_make_button("پیام‌ها", Callable(self, "_show_messages")))
 	left_box.add_child(_make_button("راهنما", Callable(self, "_show_tutorial")))
 	left_box.add_child(_make_button("ارتش", Callable(self, "_show_army")))
 
-	var right_menu := _panel(hud, "UtilityMenu", Vector2(0.86, 0.37), Vector2(0.985, 0.51))
-	var right_box := VBoxContainer.new()
-	right_menu.add_child(right_box)
-	right_box.add_child(_make_button("فروشگاه", Callable(self, "_show_store")))
 
 	var battle_menu := _panel(hud, "BattleEntry", Vector2(0.015, 0.80), Vector2(0.15, 0.985))
 	var battle_box := VBoxContainer.new()
@@ -222,15 +217,6 @@ func _panel(parent: Node, panel_name: String, top_left: Vector2, bottom_right: V
 	panel.offset_bottom = 0.0
 	parent.add_child(panel)
 	return panel
-
-func _show_messages() -> void:
-	message_label.text = "بخش پیام‌ها در نسخه فعلی هنوز فعال نشده است."
-
-func _show_store() -> void:
-	message_label.text = "فروشگاه در این مرحله از توسعه هنوز فعال نیست."
-
-func _show_build_menu() -> void:
-	message_label.text = "ساخت‌وساز آزاد در مرحله بعدی توسعه فعال می‌شود."
 
 func _close_army() -> void:
 	army_panel.visible = false
