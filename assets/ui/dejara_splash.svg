@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#287de4"/><stop offset=".55" stop-color="#74b9f2"/><stop offset="1" stop-color="#f6c7a3"/></linearGradient>
+ <linearGradient id="cloak" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ec4ce8"/><stop offset=".32" stop-color="#9422bc"/><stop offset=".72" stop-color="#4b237e"/><stop offset="1" stop-color="#241d52"/></linearGradient>
+ <linearGradient id="cloakLight" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#ff8bfb"/><stop offset=".42" stop-color="#c13bd5"/><stop offset="1" stop-color="#5a268e"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff7b7"/><stop offset=".42" stop-color="#edb94b"/><stop offset="1" stop-color="#9b5b24"/></linearGradient>
+ <linearGradient id="face" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#ffe1c0"/><stop offset=".56" stop-color="#e9a27f"/><stop offset="1" stop-color="#ad5d53"/></linearGradient>
+ <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#60372d"/><stop offset=".6" stop-color="#2d1e2c"/><stop offset="1" stop-color="#151b32"/></linearGradient>
+ <linearGradient id="castle" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0d0"/><stop offset=".5" stop-color="#cdb993"/><stop offset="1" stop-color="#87765f"/></linearGradient>
+ <linearGradient id="turq" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a5fff2"/><stop offset=".5" stop-color="#21b6c1"/><stop offset="1" stop-color="#125177"/></linearGradient>
+ <radialGradient id="gem"><stop stop-color="#c8ffff"/><stop offset=".45" stop-color="#46caff"/><stop offset="1" stop-color="#1354a5"/></radialGradient>
+ <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<circle cx="1320" cy="160" r="125" fill="#fff4c8" opacity=".22"/>
+<g fill="#fff3eb" opacity=".82" filter="url(#soft)"><ellipse cx="120" cy="230" rx="160" ry="54"/><ellipse cx="260" cy="210" rx="125" ry="42"/><ellipse cx="1170" cy="260" rx="145" ry="48"/><ellipse cx="1340" cy="240" rx="110" ry="38"/></g>
+<path d="M0 600 Q250 500 470 600 T920 570 T1600 590 V900 H0Z" fill="#b4b6a4" opacity=".5"/>
+<path d="M0 700 Q340 560 660 675 T1270 660 T1600 700 V900 H0Z" fill="#637e75" opacity=".45"/>
+<!-- distant Arvan castle -->
+<g transform="translate(1000 240)">
+ <ellipse cx="300" cy="510" rx="300" ry="55" fill="#253e55" opacity=".2" filter="url(#shadow)"/>
+ <path d="M55 500 55 200 120 155 185 200 185 500Z" fill="url(#castle)" stroke="#957d5e" stroke-width="7"/>
+ <path d="M390 500 390 200 455 155 520 200 520 500Z" fill="url(#castle)" stroke="#957d5e" stroke-width="7"/>
+ <path d="M170 500 170 280 300 190 430 280 430 500Z" fill="url(#castle)" stroke="#947b5a" stroke-width="8"/>
+ <path d="M230 270 230 125 300 72 370 125 370 270Z" fill="#ead8b7" stroke="#9d8665" stroke-width="8"/>
+ <path d="M235 126 300 48 365 126 300 154Z" fill="url(#gold)"/>
+ <path d="M250 122 Q300 12 350 122Z" fill="url(#turq)" stroke="#ecd18a" stroke-width="7"/>
+ <path d="M300 16 300 -15" stroke="#e8c76f" stroke-width="8"/>
+ <path d="M50 205 120 90 190 205Z" fill="url(#gold)" stroke="#8b6d4b" stroke-width="6"/>
+ <path d="M390 205 455 90 525 205Z" fill="url(#gold)" stroke="#8b6d4b" stroke-width="6"/>
+ <path d="M58 88 120 22 181 88Z" fill="url(#turq)"/><path d="M393 88 455 22 517 88Z" fill="url(#turq)"/>
+ <g fill="#2c5c78"><path d="M90 296 Q120 256 150 296 V368 H90Z"/><path d="M425 296 Q455 256 485 296 V368 H425Z"/><path d="M268 320 Q300 266 332 320 V400 H268Z"/></g>
+ <g fill="url(#gold)"><rect x="70" y="390" width="100" height="20" rx="7"/><rect x="410" y="390" width="100" height="20" rx="7"/><rect x="190" y="440" width="220" height="18" rx="7"/></g>
+ <path d="M183 500 V405 Q300 318 417 405 V500Z" fill="#714b3d"/>
+ <path d="M250 500 V420 Q300 365 350 420 V500Z" fill="#232c43"/>
+ <path d="M209 275 209 455 M391 275 391 455" stroke="#ab926d" stroke-width="7"/>
+ <path d="M197 295 300 350 405 295" fill="none" stroke="#f7e4bd" stroke-width="8"/>
+ <path d="M75 165 75 48 120 67 160 48 160 165" fill="#8e2dad"/>
+ <path d="M397 165 397 48 455 67 512 48 512 165" fill="#8e2dad"/>
+ <path d="M82 112 153 112 M405 112 503 112" stroke="url(#gold)" stroke-width="13"/>
+</g>
+<!-- soft trees and foreground -->
+<g opacity=".7"><path d="M0 850 40 700 95 850Z" fill="#2d5d48"/><path d="M1450 850 1505 675 1570 850Z" fill="#356b4e"/><path d="M1510 830 1550 730 1590 830Z" fill="#4f8056"/></g>
+<!-- quiver and arrows behind hero -->
+<g transform="translate(80 250) rotate(-14)">
+ <path d="M0 0 105 10 230 610 125 626Z" fill="url(#wood)" stroke="url(#gold)" stroke-width="10"/>
+ <path d="M22 50 124 65 M50 160 148 176 M78 270 176 287 M102 385 199 400" stroke="#e8c57b" stroke-width="8"/>
+ <g stroke="#6e492e" stroke-width="7"><path d="M28 5 0 -90"/><path d="M80 10 65 -100"/><path d="M132 14 130 -100"/></g>
+ <g fill="#b52ee2" stroke="#f3cbff" stroke-width="4"><path d="M-28 -110 0 -175 24 -105Z"/><path d="M37 -123 65 -190 91 -118Z"/><path d="M101 -120 130 -184 156 -112Z"/></g>
+</g>
+<!-- Heroine body and cloak -->
+<path d="M0 900 Q30 690 120 580 Q205 500 360 470 Q515 460 720 575 Q825 640 895 900Z" fill="url(#cloak)" stroke="#422267" stroke-width="10"/>
+<path d="M5 900 Q75 700 210 640 Q330 595 490 610 Q670 620 850 780 L925 900Z" fill="url(#cloakLight)"/>
+<path d="M15 886 Q110 735 248 677 Q365 630 520 661 Q682 695 805 812" fill="none" stroke="url(#gold)" stroke-width="23"/>
+<path d="M0 905 Q35 776 150 694 Q207 656 270 635" fill="none" stroke="#f7dd91" stroke-width="7"/>
+<!-- shoulder cloak folds -->
+<path d="M80 740 Q280 645 415 712 Q530 770 620 900" fill="none" stroke="#ef80ef" stroke-width="13" opacity=".5"/>
+<path d="M145 900 Q255 745 387 754 Q520 770 570 900" fill="none" stroke="#341c63" stroke-width="16" opacity=".5"/>
+<!-- face and hair behind -->
+<path d="M280 180 Q350 45 550 115 Q680 175 665 380 Q648 565 520 652 Q380 640 300 528 Q237 405 280 180Z" fill="url(#hair)"/>
+<path d="M310 245 Q345 130 495 145 Q613 150 629 300 Q653 438 560 554 Q500 635 409 581 Q318 510 294 381Z" fill="url(#face)" stroke="#9e594f" stroke-width="8"/>
+<!-- neck -->
+<path d="M402 555 400 690 530 742 574 603Z" fill="url(#face)"/>
+<path d="M390 585 Q440 650 547 616 L585 678 485 760 352 672Z" fill="url(#cloak)" stroke="url(#gold)" stroke-width="12"/>
+<!-- hair locks -->
+<path d="M298 280 Q265 420 355 590 Q305 610 270 535 Q230 425 253 300Z" fill="url(#hair)"/>
+<path d="M580 245 Q680 365 594 570 Q574 628 533 634 Q609 482 564 358Z" fill="#281b2a"/>
+<path d="M332 185 Q409 103 535 166 Q598 196 615 275 Q522 222 455 235 Q370 250 327 330Z" fill="#4a2b2d"/>
+<path d="M337 225 Q390 151 492 172" fill="none" stroke="#a86643" stroke-width="8" opacity=".65"/>
+<!-- face details -->
+<path d="M335 342 Q380 304 430 343 Q388 372 341 354Z" fill="#fff0d9"/>
+<path d="M476 342 Q535 298 584 331 Q543 374 486 359Z" fill="#fff0d9"/>
+<ellipse cx="389" cy="344" rx="21" ry="27" fill="#a85a27"/><ellipse cx="538" cy="338" rx="22" ry="28" fill="#a85a27"/>
+<ellipse cx="391" cy="344" rx="10" ry="19" fill="#231c22"/><ellipse cx="540" cy="337" rx="11" ry="20" fill="#231c22"/>
+<circle cx="396" cy="334" r="7" fill="#fff9e8"/><circle cx="546" cy="327" r="7" fill="#fff9e8"/>
+<path d="M328 323 Q376 285 433 318" fill="none" stroke="#38212a" stroke-width="15" stroke-linecap="round"/>
+<path d="M476 313 Q533 278 589 307" fill="none" stroke="#38212a" stroke-width="15" stroke-linecap="round"/>
+<path d="M457 350 Q448 405 426 430 Q447 447 478 433" fill="none" stroke="#b76f61" stroke-width="10" stroke-linecap="round"/>
+<path d="M418 480 Q468 452 518 477 Q483 525 438 507Z" fill="#b94f5c"/>
+<path d="M430 483 Q469 466 507 480" fill="none" stroke="#ffd2c1" stroke-width="7" stroke-linecap="round"/>
+<path d="M445 518 Q485 531 511 509" fill="none" stroke="#a34a4e" stroke-width="6"/>
+<path d="M308 430 Q332 480 356 493 M574 419 Q561 470 543 488" stroke="#e69a7b" stroke-width="9" fill="none" opacity=".55"/>
+<!-- hood outer rim -->
+<path d="M205 420 Q95 150 310 45 Q479 -40 664 95 Q790 190 741 423 Q712 552 596 615 Q670 480 641 325 Q616 165 490 150 Q362 133 312 268 Q278 370 333 537 Q235 505 205 420Z" fill="url(#cloak)" stroke="#4e267e" stroke-width="12"/>
+<path d="M245 403 Q143 170 329 83 Q481 12 632 130 Q735 211 704 404 Q683 501 608 552 Q665 404 620 280 Q574 166 480 159 Q358 148 304 275 Q275 348 313 478" fill="none" stroke="url(#gold)" stroke-width="22"/>
+<path d="M270 370 Q209 178 352 116 Q486 55 602 157" fill="none" stroke="#ffe3a0" stroke-width="6" opacity=".8"/>
+<!-- hood textile ornaments -->
+<g fill="none" stroke="#eec56e" stroke-width="8" opacity=".92">
+ <path d="M266 180 q-26 22 -5 48 q27 22 7 44 q-19 22 10 45"/>
+ <path d="M290 150 q-20 25 2 45 q23 20 2 45"/>
+ <path d="M628 182 q28 24 7 48 q-25 23 -3 48"/>
+ <path d="M653 222 q27 25 4 49"/>
+</g>
+<!-- forehead band and gem -->
+<path d="M329 271 Q455 208 597 280 L585 310 Q459 254 339 306Z" fill="url(#gold)" stroke="#8d5123" stroke-width="6"/>
+<path d="M452 257 495 222 538 256 495 302Z" fill="url(#gem)" stroke="url(#gold)" stroke-width="11"/>
+<path d="M495 231 520 256 495 290 470 256Z" fill="#50d8f2" opacity=".65"/>
+<!-- chest clasp and mantle -->
+<path d="M180 673 Q295 600 412 622 Q530 648 682 782 L645 856 Q495 733 391 727 Q260 714 125 825Z" fill="url(#cloak)" stroke="url(#gold)" stroke-width="16"/>
+<path d="M180 679 Q298 617 402 648" fill="none" stroke="#ffdc8a" stroke-width="8"/>
+<path d="M525 680 577 637 636 691 584 748Z" fill="url(#gold)" stroke="#835023" stroke-width="8"/>
+<path d="M578 650 615 689 580 729 545 689Z" fill="url(#gem)" stroke="#fff1a6" stroke-width="5"/>
+<!-- foreground glints -->
+<g fill="#fff4d3"><circle cx="780" cy="770" r="5"/><circle cx="858" cy="720" r="4"/><circle cx="920" cy="816" r="6"/><circle cx="1020" cy="750" r="4"/></g>
+</svg>
