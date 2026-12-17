@@ -8,7 +8,8 @@ const SCENERY_MARGIN: float = 14.0
 const FIELD_CENTER := Vector3(22.0, 0.0, 22.0)
 const CameraRig = preload("res://scripts/world_camera.gd")
 const Stage1Systems = preload("res://scripts/stage1_systems.gd")
-const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.webp")
+const BuildingAtlas: Texture2D = preload("res://assets/ui/building_atlas.svg")
+var building_atlas_texture: Texture2D
 
 # Footprints are measured in buildable cells, not visual mesh dimensions.
 # Values verified against public Clash references are cited in README.
@@ -136,6 +137,7 @@ var grid_tiles_multimesh: MultiMesh
 var stage1_systems: Variant = null
 
 func _ready() -> void:
+	_load_building_atlas()
 	_build_environment()
 	_build_landscape()
 	_build_grid()
@@ -148,6 +150,10 @@ func _ready() -> void:
 	stage1_systems.name = "Stage1Systems"
 	add_child(stage1_systems)
 	stage1_systems.initialize(self)
+
+
+func _load_building_atlas() -> void:
+	building_atlas_texture = BuildingAtlas
 
 
 # ---------- World setup: environment, 50x50 ground and build grid ----------
@@ -798,17 +804,19 @@ func _make_building_atlas_sprite(building_type: String) -> Node3D:
 		"Cannon": atlas_cell = Vector2i(2, 2)
 		_:
 			return null
-	var cell_size := float(BuildingAtlas.get_width()) / 3.0
+	if building_atlas_texture == null:
+		return null
+	var cell_size := float(building_atlas_texture.get_width()) / 3.0
 	var frame := AtlasTexture.new()
-	frame.atlas = BuildingAtlas
+	frame.atlas = building_atlas_texture
 	frame.region = Rect2(float(atlas_cell.x) * cell_size, float(atlas_cell.y) * cell_size, cell_size, cell_size)
 	var root := Node3D.new()
 	root.name = "%s_Illustrated" % building_type
 	var sprite := Sprite3D.new()
 	sprite.name = "HighQualityBuildingArt"
 	sprite.texture = frame
-	sprite.pixel_size = 0.031
-	sprite.position = Vector3(0.0, cell_size * 0.0155, 0.0)
+	sprite.pixel_size = 0.0133
+	sprite.position = Vector3(0.0, cell_size * 0.00665, 0.0)
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.alpha_scissor_threshold = 0.08
