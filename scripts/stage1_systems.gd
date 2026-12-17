@@ -2,6 +2,7 @@ extends Node3D
 
 const RaidController = preload("res://scripts/raid_controller.gd")
 const SAVE_PATH := "user://dejara_save.cfg"
+const SplashTexture: Texture2D = preload("res://assets/ui/dejara_splash.svg")
 
 var main_ref: Variant
 var raid: Variant
@@ -9,6 +10,7 @@ var hud: CanvasLayer
 var hud_root: Control
 var splash_layer: CanvasLayer
 var splash_root: Control
+var splash_texture: Texture2D
 var resources_label: VBoxContainer
 var resource_amount_labels: Dictionary = {}
 var resource_progress_bars: Dictionary = {}
@@ -53,6 +55,7 @@ var battle_active: bool = false
 func initialize(main_node: Node3D) -> void:
 	main_ref = main_node
 	_load_game()
+	_load_splash_texture()
 	raid = RaidController.new()
 	raid.name = "DīvCampaignBattle"
 	add_child(raid)
@@ -62,6 +65,10 @@ func initialize(main_node: Node3D) -> void:
 	_refresh_hud()
 	_update_tutorial()
 	call_deferred("_play_splash_screen")
+
+func _load_splash_texture() -> void:
+	splash_texture = SplashTexture
+
 
 func _process(delta: float) -> void:
 	_update_tutorial_arrow()
@@ -98,8 +105,11 @@ func _build_hud() -> void:
 	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if ResourceLoader.exists("res://assets/ui/hero_avatar.webp"):
-		avatar.texture = load("res://assets/ui/hero_avatar.webp")
+	if splash_texture != null:
+		var portrait_crop := AtlasTexture.new()
+		portrait_crop.atlas = splash_texture
+		portrait_crop.region = Rect2(0.0, 0.0, 360.0, 360.0)
+		avatar.texture = portrait_crop
 	profile_row.add_child(avatar)
 	var profile_text := VBoxContainer.new()
 	profile_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -415,7 +425,7 @@ func is_ui_touch(screen_pos: Vector2) -> bool:
 	return false
 
 func _play_splash_screen() -> void:
-	if not ResourceLoader.exists("res://assets/ui/dejara_splash.webp"):
+	if splash_texture == null:
 		return
 	splash_layer = CanvasLayer.new()
 	splash_layer.name = "DejAraSplash"
@@ -427,7 +437,7 @@ func _play_splash_screen() -> void:
 	splash_layer.add_child(splash_root)
 	var image := TextureRect.new()
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	image.texture = load("res://assets/ui/dejara_splash.webp")
+	image.texture = splash_texture
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.mouse_filter = Control.MOUSE_FILTER_STOP
